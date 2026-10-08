@@ -15,7 +15,7 @@ For more information about the CAR-HMS, please consult the initial requirements 
 | Name | GitHub username |
 |---|---|
 | Team Member A | Sonja Jovic |
-| Team Member B | |
+| Team Member B | Lina EL Yacoubi | 
 | Team Member C | |
 | Team Member D | |
 | Team Member E | |
