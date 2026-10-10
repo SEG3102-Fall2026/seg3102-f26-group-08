@@ -16,7 +16,7 @@ For more information about the CAR-HMS, please consult the initial requirements 
 |---|---|
 | Team Member A | Sonja Jovic |
 | Team Member B | Lina EL Yacoubi | 
-| Team Member C | |
+| Team Member C | Alae Kabir |
 | Team Member D | |
 | Team Member E | |
 | Team Member F | |
