@@ -2,8 +2,7 @@
 
 
 ## Project overview
-
-Provide a one-sentence overview of your project here.
+The Cairn Hiking Event Management System (CAR-HMS) helps the Cairn Hiking Club manage hikes, hiker registrations, waitlists and notifications.
 
 This repository holds the group's work on the Cairn Hiking Event Management System (CAR-HMS).
 
