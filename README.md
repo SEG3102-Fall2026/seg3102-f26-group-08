@@ -17,5 +17,4 @@ For more information about the CAR-HMS, please consult the initial requirements 
 | Team Member B | Lina EL Yacoubi | 
 | Team Member C | Alae Kabir |
 | Team Member D | Ipinoluwa Hezekiah Shobayo|
-| Team Member E | |
-| Team Member F | |
+| Team Member E | Joshua Fong Suk Koon | 
