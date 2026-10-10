@@ -1,6 +1,5 @@
-# SEG 3102 CAR-HMS project: Group N
+# SEG 3102 CAR-HMS project: Group 08
 
-(Edit this file as needed, delete the unused rows of the team table, then remove this sentence.)
 
 ## Project overview
 
@@ -16,7 +15,7 @@ For more information about the CAR-HMS, please consult the initial requirements 
 |---|---|
 | Team Member A | Sonja Jovic |
 | Team Member B | Lina EL Yacoubi | 
-| Team Member C | |
+| Team Member C | Ipinoluwa Hezekiah Shobayo|
 | Team Member D | |
 | Team Member E | |
 | Team Member F | |
