@@ -14,7 +14,7 @@
 |---|---:|
 | Joshua Fong Suk Koon | 300326710 |
 | Alae Kabir | 300357880 |
-| Sonja Jovic | 300360198 | sonja-jovic
+| Sonja Jovic | 300360198 |
 | Ipinoluwa Hezekiah Shobayo | 300381875 |
 | Lina EL Yacoubi | 300350357 |
 
@@ -28,11 +28,11 @@ The report is intended for the project team, course instructor, and other stakeh
 
 | Member | Role | Responsibilities |
 |---|---|---|
-| Joshua Fong Suk Koon | Person 1 - Report | Use cases for Create Hike, Cancel Hike, Close Hike, Send Hike Reminder, and Browse Hikes; cover page; team and roles; references; final merge |
-| Alae Kabir | Person 2 - Report | Use cases for Register Hiker, Sign Up for Hike, Cancel Sign-Up, Update Hiker, Sign In, Sign Out, and Generate Trail Usage Report; executive summary; system context diagram |
-| Sonja Jovic | Person 3 - Report | Sub-domains; assumptions; bonus requirements analysis |
-| Ipinoluwa Hezekiah Shobayo | Person 4 - Code | Project structure and READMEs; commands, DTOs, and contracts for Create Hike, Cancel Hike, Close Hike, Send Hike Reminder, and Browse Hikes |
-| Lina EL Yacoubi | Person 5 - Code | Commands, DTOs, and contracts for Register Hiker, Sign Up for Hike, Cancel Sign-Up, and Update Hiker |
+| Joshua Fong Suk Koon | Report | Use cases for Create Hike, Cancel Hike, Close Hike, Send Hike Reminder, and Browse Hikes; cover page; team and roles; references; final merge |
+| Alae Kabir | Report | Use cases for Register Hiker, Sign Up for Hike, Cancel Sign-Up, Update Hiker, Sign In, Sign Out, and Generate Trail Usage Report; executive summary; system context diagram |
+| Sonja Jovic | Report | Sub-domains; assumptions; bonus requirements analysis |
+| Ipinoluwa Hezekiah Shobayo | Code | Project structure and READMEs; commands, DTOs, and contracts for Create Hike, Cancel Hike, Close Hike, Send Hike Reminder, and Browse Hikes |
+| Lina EL Yacoubi | Code | Commands, DTOs, and contracts for Register Hiker, Sign Up for Hike, Cancel Sign-Up, and Update Hiker |
 
 ## Assumptions
 
@@ -66,6 +66,8 @@ The assumptions are numbered because they are referenced elsewhere in the report
 The system context diagram shows CAR-HMS as the central system and identifies the external actors and services that interact with it. Visitors can browse available hikes and register as hikers. Registered users can authenticate and browse hikes. Hikers browse, sign up for, cancel sign-ups from, and update their hiking information. Organizers create and cancel hikes. Administrators manage hiker information, cancel hikes, and generate trail usage reports. CAR-HMS receives trail information from the NCC Trail List and obtains weather forecasts from the Weather Service for hike reminders.
 
 The external services are separate systems because the requirements identify the NCC Trail List and Weather Service as external sources. The system should continue operating if an external service is unavailable; for example, a reminder can be sent without a weather warning when a forecast cannot be obtained.
+
+The diagram focuses on CAR-HMS's external environment and does not show internal components or sub-domains. The NCC Trail List and Weather Service are treated as separate systems because they are external sources in the requirements.
 
 The editable Mermaid source is in [`system-context.mmd`](./system-context.mmd).
 
@@ -393,55 +395,15 @@ flowchart LR
 
 ## Bonus: requirements analysis
 
-### 1. Skill and difficulty wording
+| Requirement quote | Gap or inconsistency | Resolution and design/contract change | Question for the club |
+|---|---|---|---|
+| “A hiker may only sign up for hikes rated at their skill level or one level above it” and “whose difficulty is at most one level above their skill level.” | The glossary wording can exclude lower difficulties while the use-case wording includes them. Skill levels and trail difficulties also use different names without a mapping. | Use “at most one level above,” with a one-to-one mapping of beginner/easy, intermediate/moderate, advanced/difficult, and expert/most difficult. Sign Up for Hike and Browse Hikes use this rule. | May an advanced hiker join an easy hike, and should the mapping table be confirmed? |
+| Browse Hikes is available to visitors or registered users, and a hike becomes full when its last spot is taken. | A full hike is no longer open, but hikers must still be able to find it to join its waitlist. | Browse Hikes lists both open and full hikes, and Sign Up for Hike accepts both statuses. | Should visitors see full hikes and should waitlist length be public? |
+| CAR-HMS records the user performing each lifecycle step, while Close Hike and Send Hike Reminder are automatic. | Automated actions have no human user, and the use-case diagram links them to a Hiker actor. | The scheduler triggers them and audit records use `System` as performer. The commands take no user DTO. | Is `System` acceptable in the audit trail, or should another responsible identity be used? |
+| Human-resource management and the invitation process are outside system scope, but registration requires an invitation code. | It is unclear how CAR-HMS learns valid codes or whether they expire. | CAR-HMS stores issued single-use codes loaded by the club. Register Hiker requires an existing unused code and marks it used; no use case creates codes. | How are codes generated and shared, and should they expire or be tied to an email? |
+| “The registration deadline cannot be more than 2 weeks before the hike date.” | The requirement does not specify whether the deadline must be before the hike, in the future, or represented as a date or date-time. | The deadline must be in the future, no later than the hike start, and no earlier than 14 days before the start. Boundary scenarios are included in the Create Hike contract. | Is the intent a maximum lead time, is a minimum lead time needed, and should the value be a date or date-time? |
 
-**Requirement quotes:** “A hiker may only sign up for hikes rated at their skill level or one level above it” and “whose difficulty is at most one level above their skill level.”
-
-**Gap:** The glossary wording can exclude lower difficulties while the use-case wording includes them. Skill levels and trail difficulties also use different names without a mapping.
-
-**Resolution:** Use “at most one level above,” with a one-to-one mapping of beginner/easy, intermediate/moderate, advanced/difficult, and expert/most difficult. Sign Up for Hike and Browse Hikes use this rule.
-
-**Question for the club:** May an advanced hiker join an easy hike, and should the mapping table be confirmed?
-
-### 2. Full hikes and browsing
-
-**Requirement quotes:** Browse Hikes is available to visitors or registered users, and a hike becomes full when its last spot is taken.
-
-**Gap:** A full hike is no longer open, but hikers must still be able to find it to join its waitlist.
-
-**Resolution:** Browse Hikes lists both open and full hikes, and Sign Up for Hike accepts both statuses.
-
-**Question for the club:** Should visitors see full hikes and should waitlist length be public?
-
-### 3. Automated lifecycle actions
-
-**Requirement quotes:** CAR-HMS records the user performing each lifecycle step, while Close Hike and Send Hike Reminder are automatic.
-
-**Gap:** Automated actions have no human user, and the use-case diagram links them to a Hiker actor.
-
-**Resolution:** The scheduler triggers them and audit records use `System` as performer. The commands take no user DTO.
-
-**Question for the club:** Is `System` acceptable in the audit trail, or should another responsible identity be used?
-
-### 4. Invitation-code lifecycle
-
-**Requirement quotes:** Human-resource management and the invitation process are outside system scope, but registration requires an invitation code.
-
-**Gap:** It is unclear how CAR-HMS learns valid codes or whether they expire.
-
-**Resolution:** CAR-HMS stores issued single-use codes loaded by the club. Register Hiker requires an existing unused code and marks it used; no use case creates codes.
-
-**Question for the club:** How are codes generated and shared, and should they expire or be tied to an email?
-
-### 5. Registration deadline
-
-**Requirement quote:** “The registration deadline cannot be more than 2 weeks before the hike date.”
-
-**Gap:** The requirement does not specify whether the deadline must be before the hike, in the future, or represented as a date or date-time.
-
-**Resolution:** The deadline must be in the future, no later than the hike start, and no earlier than 14 days before the start. Boundary scenarios are included in the Create Hike contract.
-
-**Question for the club:** Is the intent a maximum lead time, is a minimum lead time needed, and should the value be a date or date-time?
+---
 
 ## References
 
