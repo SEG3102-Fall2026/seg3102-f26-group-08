@@ -10,13 +10,13 @@
 
 ### Team members
 
-| Name | Student number |
-|---|---:|
-| Joshua Fong Suk Koon | 300326710 |
-| Alae Kabir | 300357880 |
-| Sonja Jovic sonja-jovic | 300360198 |
-| Ipinoluwa Hezekiah Shobayo ipy-06 | 300381875 |
-| Lina EL Yacoubi LinaElYacoubi | 300350357 |
+| Name | Github UserNames | Student number |
+|--- | --- |---:|
+| Joshua Fong Suk Koon | ... | 300326710 |
+| Alae Kabir | AlaeKabir | 300357880 |
+| Sonja Jovic | sonja-jovic | 300360198 |
+| Ipinoluwa Hezekiah Shobayo| ipy06 | 300381875 |
+| Lina EL Yacoubi | LinaElYacoubi | 300350357 |
 
 ## Executive summary
 
