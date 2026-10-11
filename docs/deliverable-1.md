@@ -14,7 +14,7 @@
 |---|---:|
 | Joshua Fong Suk Koon | 300326710 |
 | Alae Kabir | 300357880 |
-| Sonja Jovic | 300360198 |
+| Sonja Jovic | 300360198 | sonja-jovic
 | Ipinoluwa Hezekiah Shobayo | 300381875 |
 | Lina EL Yacoubi | 300350357 |
 
