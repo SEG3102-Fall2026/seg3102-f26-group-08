@@ -41,5 +41,8 @@ bin/
 ### VS Code ###
 .vscode/
 
+### Local deliverable working files ###
+/deliverable-working/
+
 ### Mac OS ###
 .DS_Store
