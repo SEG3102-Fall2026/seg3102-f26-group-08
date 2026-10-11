@@ -48,19 +48,20 @@ The assumptions are numbered because they are referenced elsewhere in the report
 8. A hiker can sign up if the hike difficulty is at most one level above their skill level. Lower difficulties are also allowed.
 9. Summer is May 1 to October 31 and winter is November 1 to April 30.
 10. Trail data is imported from the NCC dataset into a local copy. Create Hike validates against the local copy, so an NCC outage does not block creation. The starting point of a trail is the first point of its route.
-11. A hike is a single-day event that starts in the future, with a capacity of at least one person. A hike cannot be edited after creation, only cancelled. Cancellation requires a non-empty reason.
+11. A hike starts in the future and has a capacity of at least one person. A hike cannot be edited after creation, only cancelled. Cancellation requires a non-empty reason.
 12. The registration deadline is in the future, no later than the hike start, and satisfies the two-week rule. Dates and times use Ottawa's time zone.
 13. Close Hike, Send Hike Reminder, and completion of a hike are triggered automatically by a scheduler. These actions are recorded as performed by `System`. Cancellation is final. Once a hike is closed, waitlisted sign-ups remain waitlisted and are not promoted.
 14. A hiker can have only one active confirmed or waitlisted sign-up per hike. After cancelling, they can sign up again and go to the end of the waitlist. Sign-up is allowed when a hike is open or full.
-15. Browse Hikes lists upcoming open and full hikes. Search criteria (trail name, date, and difficulty) can be combined. Trail matching is partial and case-insensitive; date matching is exact. For a signed-in hiker, matching their skill level means eligibility under assumption 8.
-16. Emails are sent through an external email service. A failed email is logged and does not roll back the action. “One day before” means 24 hours before the start. A hike created less than 24 hours before its start receives no reminder.
+15. Browse Hikes lists upcoming open and full hikes. Search criteria (trail name, date, and difficulty) can be combined. Trail matching is partial and case-insensitive; date matching is exact. For a signed-in hiker, each result also carries an eligibility flag under assumption 8; hikes that are not eligible are still listed.
+16. Emails are sent through an external email service. A failed email is logged and does not roll back the action. “One day before” means 24 hours before the start. A hike created less than 24 hours before its start therefore never reaches that point and receives no reminder.
 17. The trail usage report counts hikes on the chosen trail whose start date is within the inclusive period. Cancelled hikes are included in the number of hikes and reported separately. Participants are confirmed sign-ups on non-cancelled hikes.
 18. Skill level is declared at registration and can be updated by the hiker. Membership status, leader certification, and organizer level can only be changed by an administrator.
 19. A hiker chooses a password at registration, stored hashed. Administrator credentials are created outside the system. A newly registered hiker has active membership.
 20. A certification is valid on the hike date if issue date <= hike date <= expiry date. Organizer level must be at least the trail difficulty under assumption 7.
 21. A hike can be cancelled while open, full, or closed as long as it has not started.
 22. A hike keeps the trail and difficulty with which it was created. Later refreshes of the local NCC copy do not change existing hikes.
-
+23. A waitlisted sign-up is promoted without re-checking the hiker's membership, because membership changes never affect existing sign-ups (assumption 5).
+24. 
 ## System context diagram
 
 The system context diagram shows CAR-HMS as the central system and identifies the external actors and services that interact with it. Visitors can browse available hikes and register as hikers. Registered users can authenticate and browse hikes. Hikers browse, sign up for, cancel sign-ups from, and update their hiking information. Organizers create and cancel hikes. Administrators manage hiker information, cancel hikes, and generate trail usage reports. CAR-HMS receives trail information from the NCC Trail List and obtains weather forecasts from the Weather Service for hike reminders.
@@ -141,7 +142,7 @@ flowchart LR
 **Preconditions**
 
 - The hiker is signed in and has active membership.
-- The selected hike is open or full and has not passed its registration deadline.
+- The selected hike is open or full and the current time is before its registration deadline.
 - The hike difficulty is at most one level above the hiker's skill.
 - The hiker has no active confirmed or waitlisted sign-up for the hike.
 - The hiker is not the hike organizer.
@@ -151,7 +152,7 @@ flowchart LR
 1. The hiker selects an eligible hike.
 2. The system displays the hike and asks for confirmation.
 3. The hiker confirms.
-4. If capacity is available, the system creates a confirmed sign-up and marks the hike full when the last spot is taken.
+4. If capacity is available, the system creates a confirmed sign-up. When the last spot is taken, the system marks the hike full and records that status change with the hiker as performer.
 5. If no capacity is available, the system creates an ordered waitlisted sign-up.
 6. The system records the sign-up time and emails the confirmation or waitlist position.
 
@@ -159,7 +160,7 @@ flowchart LR
 
 - A confirmed or waitlisted sign-up exists.
 - The sign-up time and status are recorded.
-- The hike is full if its last spot was taken.
+- The hike is full, with the status change recorded, if its last spot was taken.
 - The hiker is notified.
 
 ### 3. Cancel Sign-Up
@@ -168,7 +169,7 @@ flowchart LR
 
 - The hiker is signed in.
 - The hiker has an active confirmed or waitlisted sign-up for the selected hike.
-- The registration deadline has not passed.
+- The current time is before the registration deadline.
 - The hike has not been closed or cancelled.
 
 **Steps**
@@ -179,7 +180,7 @@ flowchart LR
 4. The system changes the sign-up status to cancelled.
 5. If it was confirmed, the system checks whether a waitlisted hiker can be promoted.
 6. If a spot is available and sign-up changes are still accepted, the first waitlisted hiker is promoted.
-7. The system records status changes and emails affected hikers.
+7. The system records each status change, with the cancelling hiker as performer, and emails affected hikers.
 8. If an email fails, the system logs the failure without undoing the cancellation.
 9. If a full hike has a spot available, its status changes to open.
 
@@ -292,7 +293,7 @@ flowchart LR
 1. The organizer selects Create Hike.
 2. The system displays permitted trails from the local NCC copy.
 3. The organizer enters title, description, trail, start date and time, duration, deadline, and capacity.
-4. The system validates the trail, hiking permission, future single-day start, and capacity.
+4. The system validates the trail, hiking permission, open season, future start, and capacity.
 5. The system validates the future deadline, two-week rule, deadline-before-start rule, certification, and organizer level.
 6. The system assigns an identifier, fixes difficulty from the trail, records status open, and records the organizer as performer.
 7. The system confirms creation.
@@ -300,6 +301,7 @@ flowchart LR
 **Postconditions**
 
 - A new open hike exists with a unique identifier.
+- Its start date is within the trail's open season.
 - Its trail and difficulty are fixed for its lifetime.
 - Its lifecycle records the organizer.
 - It appears in Browse Hikes and eligible hikers can sign up.
@@ -354,7 +356,6 @@ flowchart LR
 **Preconditions**
 
 - The hike is not cancelled and starts in 24 hours.
-- It was created at least 24 hours before its start.
 - The scheduler triggers the use case.
 
 **Steps**
@@ -386,28 +387,25 @@ flowchart LR
 3. The user may combine trail name, date, and difficulty criteria.
 4. Trail matching is partial and case-insensitive; date matching is exact.
 5. The system displays title, description, trail, difficulty, start, duration, deadline, starting point, organizer, and remaining spots.
-6. A signed-in hiker can see which hikes are eligible under assumption 8.
+6. For a signed-in hiker, each hike is flagged as eligible or not under assumption 8.
 
 **Postconditions**
 
 - No data changes.
 - A signed-in hiker can select a hike to start Sign Up for Hike.
 
-## Bonus: requirements analysis
-
 | Requirement quote | Gap or inconsistency | Resolution and design/contract change | Question for the club |
 |---|---|---|---|
-| “A hiker may only sign up for hikes rated at their skill level or one level above it” and “whose difficulty is at most one level above their skill level.” | The glossary wording can exclude lower difficulties while the use-case wording includes them. Skill levels and trail difficulties also use different names without a mapping. | Use “at most one level above,” with a one-to-one mapping of beginner/easy, intermediate/moderate, advanced/difficult, and expert/most difficult. Sign Up for Hike and Browse Hikes use this rule. | May an advanced hiker join an easy hike, and should the mapping table be confirmed? |
-| Browse Hikes is available to visitors or registered users, and a hike becomes full when its last spot is taken. | A full hike is no longer open, but hikers must still be able to find it to join its waitlist. | Browse Hikes lists both open and full hikes, and Sign Up for Hike accepts both statuses. | Should visitors see full hikes and should waitlist length be public? |
-| CAR-HMS records the user performing each lifecycle step, while Close Hike and Send Hike Reminder are automatic. | Automated actions have no human user, and the use-case diagram links them to a Hiker actor. | The scheduler triggers them and audit records use `System` as performer. The commands take no user DTO. | Is `System` acceptable in the audit trail, or should another responsible identity be used? |
-| Human-resource management and the invitation process are outside system scope, but registration requires an invitation code. | It is unclear how CAR-HMS learns valid codes or whether they expire. | CAR-HMS stores issued single-use codes loaded by the club. Register Hiker requires an existing unused code and marks it used; no use case creates codes. | How are codes generated and shared, and should they expire or be tied to an email? |
-| “The registration deadline cannot be more than 2 weeks before the hike date.” | The requirement does not specify whether the deadline must be before the hike, in the future, or represented as a date or date-time. | The deadline must be in the future, no later than the hike start, and no earlier than 14 days before the start. Boundary scenarios are included in the Create Hike contract. | Is the intent a maximum lead time, is a minimum lead time needed, and should the value be a date or date-time? |
-
+| “A hiker may only sign up for hikes rated at their skill level or one level above it” and “whose difficulty is at most one level above their skill level.” | The glossary wording can exclude lower difficulties while the use-case wording includes them. Skill levels and trail difficulties also use different names without a mapping. | Use “at most one level above,” with a one-to-one mapping of beginner/easy, intermediate/moderate, advanced/difficult, and expert/most difficult (assumptions 7 and 8). Design/contract change: the signUpForHike precondition is difficulty ≤ skill + 1, and each Browse Hikes result is flagged as eligible or not with the same rule. | May an advanced hiker join an easy hike, and should the mapping table be confirmed? |
+| “The Browse Hikes use case allows a visitor or a registered user to view the open hikes.” and “If the hike is already full, the sign-up is waitlisted in order of sign-up.” | A full hike is no longer open, but hikers must still be able to find it to join its waitlist. | Browse Hikes lists both open and full hikes, and Sign Up for Hike accepts both statuses (assumptions 14 and 15). Design/contract change: the signUpForHike precondition is that the hike is open or full, with a waitlist scenario for full hikes, and browseHikes shows 0 remaining spots for a full hike. | Should visitors see full hikes and should waitlist length be public? |
+| “The CAR-HMS shall record the user who performed each step of a hike's lifecycle.” and “The system sets the hike status to closed, after which no further sign-ups or cancellations are accepted.” | Automated actions have no human user, and the use-case diagram links Close Hike and Send Hike Reminder to a Hiker actor. | The scheduler triggers them and audit records use `System` as performer (assumption 13). Design/contract change: closeHike and sendHikeReminder take no actor, and their postconditions create a lifecycle or reminder record performed by `System`. | Is `System` acceptable in the audit trail, or should another responsible identity be used? |
+| “…the human resource management of the club, including membership management and the new member invitation process, is not part of the system's scope.” and “…registers with an invitation code, a code that the club administrators give to a member when they join the club.” | It is unclear how CAR-HMS learns valid codes or whether they expire. | CAR-HMS stores issued single-use codes loaded by the club (assumption 3). Register Hiker requires an existing unused code and marks it used; no use case creates codes. Design/contract change: an invitation code has a used flag, the registerHiker precondition is that the code exists and is unused, and its postcondition marks it used. | How are codes generated and shared, and should they expire or be tied to an email? |
+| “The registration deadline cannot be more than 2 weeks before the hike date.” | The requirement does not specify whether the deadline must be before the hike, in the future, or represented as a date or date-time. | The deadline must be in the future, no later than the hike start, and no earlier than 14 days before the start (assumption 12). Design/contract change: the createHike precondition is start − 14 days ≤ deadline ≤ start and deadline > now. The Create Hike contract tests the exact 14-day boundary (accepted), a deadline more than 14 days before the hike (rejected), and a deadline after the start (rejected). | Is the intent a maximum lead time, is a minimum lead time needed, and should the value be a date or date-time? |
 ---
 
 ## References
 
 1. CAR-HMS Initial Requirements Document (CAR-Req-01), SEG3102, University of Ottawa, Fall 2026.
-2. National Capital Commission trail dataset: <https://ncc-hub-ncc-ccn.hub.arcgis.com/datasets/c0b7abc0c9a74a0285807ea257ae4e0_1/about>
+2. National Capital Commission trail dataset: <https://ncc-hub-ncc-ccn.hub.arcgis.com/datasets/c0b7abc0c9a74a0285807ea257ae4e00_1/about>
 3. National Capital Commission: <https://ncc-ccn.gc.ca/>
 4. Team GitHub repository: <https://github.com/SEG3102-Fall2026/seg3102-f26-group-08>
