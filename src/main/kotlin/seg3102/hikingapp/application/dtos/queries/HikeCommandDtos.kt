@@ -41,5 +41,6 @@ data class BrowseHikeResultDto(
     val registrationDeadline: LocalDateTime,
     val startingPoint: String,
     val organizerName: String,
-    val remainingSpots: Int
+    val remainingSpots: Int,
+    val eligible: Boolean
 )

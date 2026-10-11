@@ -70,8 +70,6 @@ The external services are separate systems because the requirements identify the
 
 The diagram focuses on CAR-HMS's external environment and does not show internal components or sub-domains. The NCC Trail List and Weather Service are treated as separate systems because they are external sources in the requirements.
 
-The editable Mermaid source is in [`system-context.mmd`](./system-context.mmd).
-
 ```mermaid
 flowchart LR
     visitor[Visitor]

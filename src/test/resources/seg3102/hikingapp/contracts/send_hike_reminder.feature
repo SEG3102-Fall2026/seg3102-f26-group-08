@@ -26,3 +26,15 @@ Feature: sendHikeReminder notifies confirmed hikers
     When the application command sendHikeReminder is invoked with SendHikeReminderDto
     Then the command returns false
     And no reminder email is attempted
+
+  Scenario: Reject a cancelled hike
+    Given hike "Ridge" is CANCELLED
+    When the application command sendHikeReminder is invoked with SendHikeReminderDto
+    Then the command returns false
+    And no reminder email is attempted
+
+  Scenario: Reject a hike that is not exactly 24 hours away
+    Given the application clock is "2026-11-09T08:59:00-05:00" in "America/Toronto"
+    When the application command sendHikeReminder is invoked with SendHikeReminderDto
+    Then the command returns false
+    And no reminder email is attempted

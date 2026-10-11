@@ -13,7 +13,7 @@ Feature: closeHike closes a hike after its registration deadline
     And the lifecycle record identifies "System" as the performer
 
   Scenario: Do not promote waitlisted hikers when closing
-    Given hike "Ridge" has a full confirmed list and waitlisted hikers
+    Given hike "Ridge" is FULL with a full confirmed list and waitlisted hikers
     When the application command closeHike is invoked with CloseHikeDto
     Then the command returns true
     And all waitlisted hikers remain WAITLISTED
