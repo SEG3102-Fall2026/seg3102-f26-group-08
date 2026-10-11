@@ -9,7 +9,7 @@ import org.junit.platform.suite.api.Suite
 @SelectClasspathResource("seg3102/hikingapp/contracts")
 @ConfigurationParameter(
     key = Constants.GLUE_PROPERTY_NAME,
-    value = "seg3x02.auctionsystem.contracts"
+    value = "seg3102.hikingapp.contracts"
 )
 class CucumberContracts {
 }
