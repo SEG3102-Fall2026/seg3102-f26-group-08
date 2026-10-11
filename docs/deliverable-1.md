@@ -12,7 +12,7 @@
 
 | Name | Github UserNames | Student number |
 |--- | --- |---:|
-| Joshua Fong Suk Koon | ... | 300326710 |
+| Joshua Fong Suk Koon | YongEn0324 | 300326710 |
 | Alae Kabir | AlaeKabir | 300357880 |
 | Sonja Jovic | sonja-jovic | 300360198 |
 | Ipinoluwa Hezekiah Shobayo| ipy06 | 300381875 |
