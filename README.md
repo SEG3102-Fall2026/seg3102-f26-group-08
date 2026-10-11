@@ -7,14 +7,15 @@ For more information about the CAR-HMS, please consult the initial requirements 
 
 ## Development setup
 
-Install a 64-bit JDK 21 distribution, such as Eclipse Temurin 21, and configure IntelliJ IDEA and
-`JAVA_HOME` to use it. The Gradle build uses Kotlin 2.0.0 and a JVM 21 toolchain.
+For Deliverable 1, the project includes Kotlin interfaces, DTOs and initial Cucumber `.feature` contracts. Step definitions and command implementations are not implemented yet.
 
-To build the project and run the tests:
+To check compilation in Windows PowerShell:
 
+```powershell
+.\gradlew.bat compileKotlin compileTestKotlin
 ```
-./gradlew build
-```
+
+For now, `./gradlew build` runs Cucumber scenarios and fails with `UndefinedStepException` because step definitions are missing. Compilation checks do not verify contract behavior.
 
 ## Project structure
 
