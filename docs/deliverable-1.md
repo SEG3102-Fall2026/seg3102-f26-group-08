@@ -1,6 +1,6 @@
 # The Cairn Hiking Event Management System (CAR-HMS)
 
-## Deliverable 1 - Requirement Analysis
+## Deliverable 1
 
 **Course:** SEG 3102 - Software Design and Architecture  
 **Term:** Fall 2026  
@@ -44,7 +44,7 @@ The assumptions are numbered because they are referenced elsewhere in the report
 4. All hiker fields are mandatory at registration. Waiver acceptance is recorded with its date and time. Age is evaluated at registration.
 5. Membership status never changes automatically. Expiring or suspending a membership does not cancel existing sign-ups; it only blocks new ones.
 6. A hiker cannot update their email, date of birth, membership status, or certification. Only an administrator can change membership status and certification information.
-7. Skill levels and trail difficulties map one-to-one: beginner = easy, intermediate = moderate, advanced = difficult, and expert = most difficult. Organizer level uses the same four levels.
+7. Skill levels and trail difficulties map one-to-one: beginner = easy, intermediate = moderate, advanced = difficult, and expert = most difficult. Organizer level uses the same four levels. In the DTOs and contracts, a hike's difficulty is expressed on this same four-level scale (the SkillLevel enum), so easy/BEGINNER, moderate/INTERMEDIATE, difficult/ADVANCED and most difficult/EXPERT denote the same level, whichever spelling a contract uses.
 8. A hiker can sign up if the hike difficulty is at most one level above their skill level. Lower difficulties are also allowed.
 9. Summer is May 1 to October 31 and winter is November 1 to April 30.
 10. Trail data is imported from the NCC dataset into a local copy. Create Hike validates against the local copy, so an NCC outage does not block creation. The starting point of a trail is the first point of its route.
@@ -53,7 +53,7 @@ The assumptions are numbered because they are referenced elsewhere in the report
 13. Close Hike, Send Hike Reminder, and completion of a hike are triggered automatically by a scheduler. These actions are recorded as performed by `System`. Cancellation is final. Once a hike is closed, waitlisted sign-ups remain waitlisted and are not promoted.
 14. A hiker can have only one active confirmed or waitlisted sign-up per hike. After cancelling, they can sign up again and go to the end of the waitlist. Sign-up is allowed when a hike is open or full.
 15. Browse Hikes lists upcoming open and full hikes. Search criteria (trail name, date, and difficulty) can be combined. Trail matching is partial and case-insensitive; date matching is exact. For a signed-in hiker, each result also carries an eligibility flag under assumption 8; hikes that are not eligible are still listed.
-16. Emails are sent through an external email service. A failed email is logged and does not roll back the action. “One day before” means 24 hours before the start. A hike created less than 24 hours before its start therefore never reaches that point and receives no reminder.
+16. Emails are sent through an external email service. A failed email is logged and does not roll back the action. “One day before” means 24 hours before the start: the scheduler invokes the command when the hike is exactly 24 hours away (to the minute), and any other invocation time is rejected.
 17. The trail usage report counts hikes on the chosen trail whose start date is within the inclusive period. Cancelled hikes are included in the number of hikes and reported separately. Participants are confirmed sign-ups on non-cancelled hikes.
 18. Skill level is declared at registration and can be updated by the hiker. Membership status, leader certification, and organizer level can only be changed by an administrator.
 19. A hiker chooses a password at registration, stored hashed. Administrator credentials are created outside the system. A newly registered hiker has active membership.
@@ -135,6 +135,13 @@ flowchart LR
 - Waiver acceptance is recorded.
 - The hiker can authenticate and sign up for eligible hikes.
 
+**Extensions**
+
+- 4a. A minor has no guardian name or the guardian has not accepted the waiver: registration is rejected.
+- 5a. The invitation code is unknown or already used: registration is rejected and the code is unchanged.
+- 6a. The email already exists, a mandatory field is empty, or the waiver is not accepted: registration is rejected.
+- In every rejected case, no hiker is created and the invitation code remains unused.
+
 ### 2. Sign Up for Hike
 
 **Preconditions**
@@ -160,6 +167,11 @@ flowchart LR
 - The sign-up time and status are recorded.
 - The hike is full, with the status change recorded, if its last spot was taken.
 - The hiker is notified.
+
+**Extensions**
+
+- 1a. Membership is not active, the hike is more than one level above the hiker's skill, the hiker is the organizer or already has an active sign-up, the deadline has passed, or the hike is not open or full: the sign-up is rejected, nothing changes and no email is sent.
+- 6a. The email fails: the failure is logged and the sign-up is kept.
 
 ### 3. Cancel Sign-Up
 
@@ -189,13 +201,18 @@ flowchart LR
 - The hike status reflects available capacity.
 - Status changes and notification attempts are recorded.
 
+**Extensions**
+
+- 1a. The sign-up does not exist, belongs to another hiker, or is already cancelled: the request is rejected.
+- 3a. The deadline has been reached or the hike is closed, cancelled or completed: the request is rejected and nothing changes, including the waitlist.
+- 7a. A promotion email fails: the failure is logged and the cancellation and promotion are kept.
+
 ### 4. Update Hiker
 
 **Preconditions**
-
 - The user is signed in.
-- A hiker can update permitted personal information, including skill level.
-- An administrator can update membership status and organizer certification or level information.
+- The target hiker exists (the signed-in hiker for personal information; any hiker for membership status and certification).
+- For membership status and certification changes, the user is an administrator.
 
 **Steps**
 
@@ -303,6 +320,11 @@ flowchart LR
 - Its trail and difficulty are fixed for its lifetime.
 - Its lifecycle records the organizer.
 - It appears in Browse Hikes and eligible hikers can sign up.
+
+**Extensions**
+
+- 4a. The trail is not hiking-permitted, the date is outside its season, the start is in the past, or the capacity is below one: no hike is created.
+- 5a. The deadline breaks the date rules, the certification is not valid on the hike date, or the organizer level is below the trail difficulty: no hike is created.
 
 ### 9. Cancel Hike
 
