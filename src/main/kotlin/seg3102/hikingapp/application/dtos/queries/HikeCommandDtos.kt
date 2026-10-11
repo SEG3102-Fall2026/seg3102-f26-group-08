@@ -19,6 +19,10 @@ data class CancelHikeDto(
     val reason: String
 )
 
+data class CloseHikeDto(val hikeId: UUID)
+
+data class SendHikeReminderDto(val hikeId: UUID)
+
 data class BrowseHikesDto(
     val trailName: String? = null,
     val startDate: LocalDate? = null,

@@ -1,7 +1,7 @@
 package seg3102.hikingapp.application.usecases
 
-import java.util.UUID
+import seg3102.hikingapp.application.dtos.queries.SendHikeReminderDto
 
 interface SendHikeReminder {
-    fun sendHikeReminder(hikeId: UUID): Boolean
+    fun sendHikeReminder(hikeInfo: SendHikeReminderDto): Boolean
 }

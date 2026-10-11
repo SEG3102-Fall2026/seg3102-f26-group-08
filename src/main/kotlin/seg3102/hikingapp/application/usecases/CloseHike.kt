@@ -1,7 +1,7 @@
 package seg3102.hikingapp.application.usecases
 
-import java.util.UUID
+import seg3102.hikingapp.application.dtos.queries.CloseHikeDto
 
 interface CloseHike {
-    fun closeHike(hikeId: UUID): Boolean
+    fun closeHike(hikeInfo: CloseHikeDto): Boolean
 }
