@@ -394,6 +394,8 @@ flowchart LR
 - No data changes.
 - A signed-in hiker can select a hike to start Sign Up for Hike.
 
+### Bonus (Req Analysis)
+
 | Requirement quote | Gap or inconsistency | Resolution and design/contract change | Question for the club |
 |---|---|---|---|
 | “A hiker may only sign up for hikes rated at their skill level or one level above it” and “whose difficulty is at most one level above their skill level.” | The glossary wording can exclude lower difficulties while the use-case wording includes them. Skill levels and trail difficulties also use different names without a mapping. | Use “at most one level above,” with a one-to-one mapping of beginner/easy, intermediate/moderate, advanced/difficult, and expert/most difficult (assumptions 7 and 8). Design/contract change: the signUpForHike precondition is difficulty ≤ skill + 1, and each Browse Hikes result is flagged as eligible or not with the same rule. | May an advanced hiker join an easy hike, and should the mapping table be confirmed? |
