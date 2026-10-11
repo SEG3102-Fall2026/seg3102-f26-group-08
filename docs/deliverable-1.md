@@ -61,7 +61,7 @@ The assumptions are numbered because they are referenced elsewhere in the report
 21. A hike can be cancelled while open, full, or closed as long as it has not started.
 22. A hike keeps the trail and difficulty with which it was created. Later refreshes of the local NCC copy do not change existing hikes.
 23. A waitlisted sign-up is promoted without re-checking the hiker's membership, because membership changes never affect existing sign-ups (assumption 5).
-24. 
+    
 ## System context diagram
 
 The system context diagram shows CAR-HMS as the central system and identifies the external actors and services that interact with it. Visitors can browse available hikes and register as hikers. Registered users can authenticate and browse hikes. Hikers browse, sign up for, cancel sign-ups from, and update their hiking information. Organizers create and cancel hikes. Administrators manage hiker information, cancel hikes, and generate trail usage reports. CAR-HMS receives trail information from the NCC Trail List and obtains weather forecasts from the Weather Service for hike reminders.
@@ -394,7 +394,7 @@ flowchart LR
 - No data changes.
 - A signed-in hiker can select a hike to start Sign Up for Hike.
 
-### Bonus (Req Analysis)
+## Bonus (Req Analysis)
 
 | Requirement quote | Gap or inconsistency | Resolution and design/contract change | Question for the club |
 |---|---|---|---|
