@@ -1,0 +1,41 @@
+package seg3102.hikingapp.application.dtos.queries
+
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.util.UUID
+
+data class CreateHikeDto(
+    val title: String,
+    val description: String,
+    val trailId: UUID,
+    val startTime: LocalDateTime,
+    val expectedDurationMinutes: Int,
+    val registrationDeadline: LocalDateTime,
+    val capacity: Int
+)
+
+data class CancelHikeDto(
+    val hikeId: UUID,
+    val reason: String
+)
+
+data class BrowseHikesDto(
+    val trailName: String? = null,
+    val startDate: LocalDate? = null,
+    val difficulty: SkillLevel? = null,
+    val actor: AuthenticatedActor? = null
+)
+
+data class BrowseHikeResultDto(
+    val hikeId: UUID,
+    val title: String,
+    val description: String,
+    val trailName: String,
+    val difficulty: SkillLevel,
+    val startTime: LocalDateTime,
+    val expectedDurationMinutes: Int,
+    val registrationDeadline: LocalDateTime,
+    val startingPoint: String,
+    val organizerName: String,
+    val remainingSpots: Int
+)
