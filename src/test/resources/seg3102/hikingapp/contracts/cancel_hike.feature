@@ -51,3 +51,15 @@ Feature: cancelHike permanently cancels a future hike
     When the application command cancelHike is invoked with that actor and CancelHikeDto
     Then the command returns false
     And hike "Ridge" remains OPEN
+
+    Scenario: Record who cancelled the hike
+    When the application command cancelHike is invoked with that actor and CancelHikeDto
+    Then the command returns true
+    And the cancellation lifecycle record identifies organizer "Bea" with actor subject "organizer-bea" as its performer
+
+  Scenario: Reject an organizer of a different hike
+    Given trusted authenticated actor subject "organizer-cal" resolves to organizer "Cal"
+    And organizer "Cal" is not the organizer of hike "Ridge"
+    When the application command cancelHike is invoked with that actor and CancelHikeDto
+    Then the command returns false
+    And hike "Ridge" remains OPEN
