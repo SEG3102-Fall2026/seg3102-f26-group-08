@@ -28,11 +28,11 @@ The report is intended for the project team, course instructor, and other stakeh
 
 | Member | Role | Responsibilities |
 |---|---|---|
-| Joshua Fong Suk Koon | Report | Use cases for Create Hike, Cancel Hike, Close Hike, Send Hike Reminder, and Browse Hikes |
-| Alae Kabir | Report | Cover page, team and roles, references, and final merge |
-| Sonja Jovic | Report | Use cases for Register Hiker |
-| Ipinoluwa Hezekiah Shobayo | Code and report | Sign Up for Hike, Cancel Sign-Up, Update Hiker, Sign In, Sign Out, Generate Trail Usage Report, executive summary, system context diagram, sub-domains, assumptions, and bonus requirements analysis; project structure and code for the assigned commands |
-| Lina EL Yacoubi | Code | Project structure and READMEs; commands, DTOs, and contracts for Register Hiker, Sign Up for Hike, Cancel Sign-Up, and Update Hiker |
+| Joshua Fong Suk Koon | Person 1 - Report | Use cases for Create Hike, Cancel Hike, Close Hike, Send Hike Reminder, and Browse Hikes; cover page; team and roles; references; final merge |
+| Alae Kabir | Person 2 - Report | Use cases for Register Hiker, Sign Up for Hike, Cancel Sign-Up, Update Hiker, Sign In, Sign Out, and Generate Trail Usage Report; executive summary; system context diagram |
+| Sonja Jovic | Person 3 - Report | Sub-domains; assumptions; bonus requirements analysis |
+| Ipinoluwa Hezekiah Shobayo | Person 4 - Code | Project structure and READMEs; commands, DTOs, and contracts for Create Hike, Cancel Hike, Close Hike, Send Hike Reminder, and Browse Hikes |
+| Lina EL Yacoubi | Person 5 - Code | Commands, DTOs, and contracts for Register Hiker, Sign Up for Hike, Cancel Sign-Up, and Update Hiker |
 
 ## Assumptions
 
