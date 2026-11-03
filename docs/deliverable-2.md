@@ -71,34 +71,34 @@ Guardian fields and guardian acceptance time are optional for adults. The Kotlin
 
 #### Level 1
 The visitor submits RegisterHikerDto to RegisterHikerApplication. The application delegates registration to HikerFacade. Successful registration returns the new hiker’s UUID. An invalid invitation, duplicate email or invalid registration information results in null, following the supplied contract scenarios.
-(diagrams/register-hiker-level1.png)
+[See diagram](diagrams/register-hiker-level1.png)
 
 #### Level 2: validation
 HikerFacade retrieves the invitation using InvitationRepository and checks email uniqueness using HikerRepository. RegistrationValidationService checks the invitation, required fields, age and waiver requirements. If validation fails, the command returns null without saving a hiker, consuming the invitation or emitting a change event.
-(diagrams/register-hiker-level2-validation.png)
+[See diagram](diagrams/register-hiker-level2-validation.png)
 
 #### Level 2: hiker creation
 After validation succeeds, HikerFactory creates a Hiker with a new UUID, a password hash, the supplied personal information, recorded waiver acceptance and ACTIVE membership. HikerRepository saves the new aggregate. The operation continues with invitation consumption before reporting success.
 This phase runs only after validation succeeds. Registration then continues with invitation consumption in Phase C. Creating the hiker and consuming the invitation must succeed together; otherwise, neither change is kept. Success is returned and domain events are published only after both changes complete.
-(diagrams/register-hiker-level2-creation.png)
+[See diagram](diagrams/register-hiker-level2-creation.png)
 
 #### Level 2: invitation consumption and domain events
 HikerFacade asks the Invitation to mark itself used and saves it through InvitationRepository. Hiker creation and invitation consumption must complete atomically. After successful completion, the facade emits HikerRegistered and InvitationUsed, then returns the new hiker’s UUID.
 HikerRegistered covers creation, initial ACTIVE membership and recorded waiver acceptance. InvitationUsed identifies the consumed code and the registered hiker. Event payloads must describe these changes consistently with the contracts.
 The three Level 2 diagrams show consecutive phases of one registerHiker invocation. They are not separate application commands. No registration email is assumed.
-(diagrams/register-hiker-level2-events.png)
+[See diagram](diagrams/register-hiker-level2-events.png)
 
 ### 4.2. Update Hiker Personal Information
 
 #### Level 1
 The application receives the trusted authenticated actor and the update DTO. HikerFacade coordinates changes to that actor’s own profile. A successful update returns true. An invalid session or an actor without a hiker account returns false, following the supplied scenarios.
-(diagrams/update-personal-information-level1.png)
+[See diagram](diagrams/update-personal-information-level1.png)
 
 #### Level 2
 AuthenticatedHikerResolver resolves the hiker identifier from the trusted actor and checks session validity. HikerFacade retrieves the Hiker through HikerRepository and delegates the profile change to the Hiker.
 The editable fields are names, phone, home address, emergency contact information and skill level. Email, date of birth, membership, certification, organizer level, password and recorded waiver acceptance remain unchanged. Existing sign-ups are also unchanged.
 After saving the updated hiker, the facade emits HikerPersonalInformationUpdated and returns true. Rejected updates do not change domain records or emit a change event. Expired or suspended membership does not block this operation.
-(diagrams/update-personal-information-level2.png)
+[See diagram](diagrams/update-personal-information-level2.png)
 
 ## 6. AI Assistance Declaration
 I used OpenAI Codex to help configure Gradle and prepare the Cucumber steps, test fixtures and stubs for Register Hiker and Update Personal Information. I asked it to follow the existing contracts and interfaces, fix overlapping step definitions and keep command behavior unimplemented for the initial baseline. Codex reported that compilation passed and a dry run found no undefined or ambiguous steps. All 23 scenarios failed because the commands were unavailable. Business behavior has not been verified yet. I still need to review the generated code and rerun the tests after implementation.
