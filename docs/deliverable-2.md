@@ -47,7 +47,7 @@ This document presents the domain design and implementation approach for the Cai
 ### 4.1. HikerandOrganizerManagement
 Hiker is an entity identified by a UUID and is an aggregate root. PersonalInformation holds the profile fields. WaiverAcceptance records consent and its time, including guardian information when required. These value objects belong to the Hiker aggregate. Invitation is a separate aggregate root identified by its code and records whether it has been used.
 Guardian fields and guardian acceptance time are optional for adults. The Kotlin model must represent that optionality. Updating PersonalInformation preserves the date of birth. Email, password, membership and recorded waiver acceptance remain unchanged.
-(diagrams/hiker-domain.png)
+[See diagram](diagrams/hiker-domain.png)
 
 ### 4.2 Hike Management
 
