@@ -1,0 +1,101 @@
+package seg3102.hikingapp.contracts
+
+import io.cucumber.datatable.DataTable
+import seg3102.hikingapp.application.dtos.queries.*
+import seg3102.hikingapp.application.usecases.*
+import java.lang.reflect.Proxy
+import java.time.*
+import java.util.UUID
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+
+// Test observation schema, not production domain classes.
+data class Waiver(val time: Instant, val guardian: String? = null, val guardianTime: Instant? = null)
+data class HikerRecord(val id: UUID, val email: String, val birth: LocalDate,
+    val personal: UpdateHikerPersonalInformationDto, val hash: List<Byte>, val waiver: Waiver?,
+    val membership: MembershipStatus = MembershipStatus.ACTIVE,
+    val certification: String? = null, val organizerLevel: SkillLevel? = null)
+data class SignUpRecord(val id: UUID, val hiker: UUID, val status: String)
+class HikerRepositoryStub {
+    val records = linkedMapOf<UUID, HikerRecord>()
+    fun save(hiker: HikerRecord) { records[hiker.id] = hiker }
+    fun find(id: UUID) = records[id]
+    fun byEmail(email: String) = records.values.find { it.email == email }
+}
+class InvitationRepositoryStub { val records = linkedMapOf<String, Boolean>() }
+class EventEmitterStub {
+    val emitted = mutableListOf<Any>()
+    val notifications = mutableListOf<Any>()
+    fun emit(event: Any) { emitted.add(event) }
+}
+class AuthenticatedHikerResolverStub {
+    val accounts = linkedMapOf<String, UUID?>()
+    val expired = mutableSetOf<String>()
+    fun resolve(actor: AuthenticatedActor) = if (actor.subject in expired) null else accounts[actor.subject]
+}
+// Trusted JDK implementation. Fixed salt is solely for deterministic test fixtures.
+class PasswordServiceStub {
+    fun hash(value: String): List<Byte> {
+        val spec = PBEKeySpec(value.toCharArray(), ByteArray(16) { (it + 1).toByte() }, 100_000, 256)
+        return try { SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded.toList() }
+        finally { spec.clearPassword() }
+    }
+    fun matches(value: String, hash: List<Byte>) = java.security.MessageDigest.isEqual(hash(value).toByteArray(), hash.toByteArray())
+}
+class HikerFactoryStub {
+    fun seed(name: String, hash: List<Byte>) = HikerRecord(UUID.nameUUIDFromBytes(name.toByteArray()),
+        "${name.lowercase()}@example.com", LocalDate.parse("2000-10-10"),
+        UpdateHikerPersonalInformationDto(name, "613-555-0101", "10 Bank Street", "Sam", "613-555-0102", SkillLevel.BEGINNER),
+        hash, Waiver(Instant.parse("2026-01-01T12:00:00Z")))
+}
+class MissingBaselineCommand(name: String) : UnsupportedOperationException("$name is intentionally unimplemented before the CI baseline")
+data class Snapshot(val hikers: Map<UUID, HikerRecord>, val invitations: Map<String, Boolean>,
+    val signUps: List<SignUpRecord>, val events: List<Any>, val notifications: List<Any>)
+class HikerContractFixture {
+    var clock: Clock = Clock.fixed(Instant.parse("2026-10-10T16:00:00Z"), ZoneId.of("America/Toronto"))
+    val hikers = HikerRepositoryStub()
+    val invitations = InvitationRepositoryStub()
+    val events = EventEmitterStub()
+    val passwords = PasswordServiceStub()
+    val resolver = AuthenticatedHikerResolverStub()
+    val factory = HikerFactoryStub()
+    val signUps = mutableListOf<SignUpRecord>()
+    val names = linkedMapOf<String, UUID>()
+    var actor = AuthenticatedActor("hiker-alex")
+    val fields = linkedMapOf<String, String?>()
+    lateinit var registration: RegisterHikerDto
+    lateinit var update: UpdateHikerPersonalInformationDto
+    lateinit var before: Snapshot
+    var id: UUID? = null
+    var result: Boolean? = null
+    var missing: MissingBaselineCommand? = null
+    // Test-only bindings: do not fabricate null/false results for unimplemented commands.
+    val registerCommand = object : RegisterHiker {
+        override fun registerHiker(hikerInfo: RegisterHikerDto): UUID? = throw MissingBaselineCommand("registerHiker")
+    }
+    // No teammate behavior is implemented. Only the assigned method may be called.
+    val updateCommand = Proxy.newProxyInstance(UpdateHiker::class.java.classLoader, arrayOf(UpdateHiker::class.java)) { _, method, _ ->
+        if (method.name == "updateHikerPersonalInformation") throw MissingBaselineCommand(method.name)
+        error("Unexpected teammate command: ${method.name}")
+    } as UpdateHiker
+    fun seed(name: String): UUID = names.getOrPut(name) {
+        val h = factory.seed(name, passwords.hash("existing-password")); hikers.save(h)
+        signUps += SignUpRecord(UUID.randomUUID(), h.id, "CONFIRMED")
+        signUps += SignUpRecord(UUID.randomUUID(), h.id, "WAITLISTED")
+        h.id
+    }
+    fun profile(name: String) = requireNotNull(hikers.find(names.getValue(name)))
+    fun snapshot() = Snapshot(hikers.records.toMap(), invitations.records.toMap(), signUps.toList(), events.emitted.toList(), events.notifications.toList())
+    fun dto(): RegisterHikerDto {
+        fun v(key: String) = requireNotNull(fields[key]) { "Missing fixture field $key" }
+        return RegisterHikerDto(v("invitationCode"), v("names"), v("email"), v("password"), v("phone"), v("homeAddress"),
+            LocalDate.parse(v("dateOfBirth")), v("emergencyContactName"), v("emergencyContactPhone"),
+            SkillLevel.valueOf(v("skillLevel")), v("waiverAccepted").toBooleanStrict(), fields["guardianName"], fields["guardianWaiverAccepted"]?.toBooleanStrict())
+    }
+    companion object {
+        fun nullable(value: String): String? = value.trim().let { if (it == "null") null else it.removeSurrounding("\"") }
+        fun nullableTable(table: DataTable): Map<String, String?> = table.asLists().associate {
+            require(it.size == 2); it[0] to nullable(it[1])
+        }
+    }
+}

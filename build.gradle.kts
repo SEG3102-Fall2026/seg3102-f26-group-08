@@ -30,4 +30,15 @@ kotlin {
 
 tasks.test {
     useJUnitPlatform()
+    exclude("**/HikerFeatureContracts.class")
+}
+
+// Isolate Lina's two contracts without changing the full-suite resource selection.
+tasks.register<Test>("hikerContracts") {
+    description = "Runs Register Hiker and Update Personal Information contracts"
+    group = "verification"
+    testClassesDirs = sourceSets["test"].output.classesDirs
+    classpath = sourceSets["test"].runtimeClasspath
+    include("**/HikerFeatureContracts.class")
+    useJUnitPlatform { includeEngines("junit-platform-suite") }
 }
