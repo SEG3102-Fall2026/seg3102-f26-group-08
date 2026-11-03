@@ -30,12 +30,16 @@ The table records the current task allocation. Each feature owner handles the de
 | Person 5 | Send Hike Reminder | Shared test support; integration; report assembly; CI bonus setup |
 
 ## 2. Assumptions and design choices
-We assume that HikerFacade coordinates registration and personal information updates, and that invitation records are managed within the same module. In this proposed design, Hiker stores the email and password hash. This ownership must be confirmed with the team if accounts or invitations are assigned to another module.
-Hiker and Invitation are separate aggregate roots. Hiker contains PersonalInformation and WaiverAcceptance value objects. Invitation is identified by its code.
-Password hashing uses an injected service. Registration time comes from an injectable application clock. A person aged exactly 18 is an adult. A minor must provide a guardian name and guardian waiver acceptance, in addition to their own waiver acceptance, following the supplied registration scenarios.
-We assume that creating the hiker and consuming the invitation form one atomic operation. If either change fails, neither is kept. Domain events are published after successful completion. The implementation must also prevent concurrent reuse of an invitation and duplicate email registration; two save calls alone do not guarantee these properties.
-Personal information updates identify the target from the trusted authenticated actor. Expired or suspended membership does not prevent the update. The notes in the diagrams describe processing and state changes; they are not additional method calls. Method and event names were chosen for this design.
 
+- We assume that HikerFacade coordinates registration and personal information update and that invitation records are managed within the same module. In this proposed design, Hiker stores the email and password hash. This ownership must be confirmed with the team if accounts or invitations are assigned to another module.
+
+- Hiker and Invitation are separate aggregate roots. Hiker contains PersonalInformation and WaiverAcceptance value objects. Invitation is identified by its code.
+
+- Password hashing uses an injected service. Registration time comes from an injectable application clock. A person aged exactly 18 is an adult. A minor must provide a guardian name and guardian waiver acceptance in addition to their own waiver acceptance following the supplied registration scenarios.
+
+- We assume that creating the hiker and consuming the invitation form one atomic operation. If either change fails, neither is kept. Domain events are published after successful completion. The implementation must also prevent concurrent reuse of an invitation and duplicate email registration; two save calls alone do not guarantee these properties.
+
+- Personal information updates identify the target from the trusted authenticated actor. Expired or suspended membership does not prevent the update. The notes in the diagrams describe processing and state changes; they are not additional method calls. Method and event names were chosen for this design.
 
 ## 3. Domain model for registration and personal information
 Hiker is an entity identified by a UUID and is an aggregate root. PersonalInformation holds the profile fields. WaiverAcceptance records consent and its time, including guardian information when required. These value objects belong to the Hiker aggregate. Invitation is a separate aggregate root identified by its code and records whether it has been used.
