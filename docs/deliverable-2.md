@@ -87,6 +87,9 @@ Figure 7. Update Personal Information: Level 2
 
 
 ## 6. AI assistance declaration
+## Lina:
+I used OpenAI Codex to help configure Gradle and prepare the Cucumber steps, test fixtures and stubs for Register Hiker and Update Personal Information. I asked it to follow the existing contracts and interfaces, fix overlapping step definitions and keep command behavior unimplemented for the initial baseline. Codex reported that compilation passed and a dry run found no undefined or ambiguous steps. All 23 scenarios failed because the commands were unavailable. Business behavior has not been verified yet. I still need to review the generated code and rerun the tests after implementation.
+
 
 ## 7. References
 
