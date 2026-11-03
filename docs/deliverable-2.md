@@ -27,7 +27,7 @@ This document presents the domain design and implementation approach for the Cai
 | Sonja Jovic | **Section 5 + Code:** Update Membership Status; Record Leader Certification; Browse Hikes<br><br>**Section 4:** TrailCatalog, Reporting, WeatherForecasting |
 | Person 3 (name to confirm) | **Section 5 + Code:** Create Hike; Close Hike; Cancel Hike<br><br>**Section 4:** SignUpandWaitlistManagement, NotificationsandReminders, HikeManagement |
 | Person 4 (name to confirm) | **Section 5 + Code:** Sign Up for Hike; Cancel Sign-Up<br><br>**Section 4:** HikeDiscoveryandMatching, AuthenticationandAuthorization |
-| Joshua Fong Suk Koon | **Section 5 + Code:** Send Hike Reminder<br><br>**Section 7 + 8:** AI Declaration + References<br>**Bonus:** Continuous Integration |
+| Joshua Fong Suk Koon | **Section 5 + Code:** Send Hike Reminder<br><br>**Section 7 + 8:** AI Declaration + References<br>**Bonus:** Continuous Integration<br>Ensure all contracts pass together using ./gradlew test |
 | Everyone | **Section 3:** Assumptions |
 
 ## 3. Assumptions and Design Choices
