@@ -1,7 +1,7 @@
 Feature: browseHikes lists upcoming open and full hikes
 
   Background:
-    Given the application clock is "2026-10-10T12:00:00-04:00" in "America/Toronto"
+    Given the browse clock is "2026-10-10T12:00:00-04:00" in "America/Toronto"
     And upcoming open hike "Pine" on trail "Pine Trail" with difficulty BEGINNER and start date "2026-11-05"
     And upcoming full hike "Ridge" on trail "Ridge Trail" with difficulty ADVANCED and start date "2026-11-10"
     And upcoming open hike "Moderate Ridge" on trail "Ridge Trail" with difficulty INTERMEDIATE and start date "2026-11-10"
