@@ -4,33 +4,47 @@ import io.cucumber.datatable.DataTable
 import io.cucumber.java8.En
 import seg3102.hikingapp.application.dtos.queries.*
 import java.time.*
+import seg3102.hikingapp.domain.HikerandOrganizerManagement.*
 import kotlin.test.*
 
 class HikerBaselineSteps : En {
     private val f = HikerContractFixture()
-    private fun completed() = assertNull(f.missing, "Command unavailable: ${f.missing?.message}")
     private fun created(): HikerRecord {
-        completed()
         val id = assertNotNull(f.id, "Registration must return a UUID")
         assertFalse(id in f.before.hikers)
         assertEquals(f.before.hikers.size + 1, f.hikers.records.size)
         f.before.hikers.forEach { (key, value) -> assertEquals(value, f.hikers.find(key)) }
-        return assertNotNull(f.hikers.find(id), "Returned UUID must identify a stored hiker")
+        val hiker = assertNotNull(f.hikers.find(id), "Returned UUID must identify a stored hiker")
+        val emitted = f.events.emitted.drop(f.before.events.size)
+        assertEquals(2, emitted.size)
+        val registered = assertIs<HikerRegistered>(emitted[0])
+        assertEquals(id, registered.hikerId)
+        assertEquals(f.clock.instant(), registered.occurredAt)
+        assertEquals(hiker.personal.names, registered.personalInformation.names)
+        assertEquals(hiker.waiver?.time, registered.waiverAcceptance.acceptedAt)
+        assertEquals(InvitationUsed(f.registration.invitationCode, id, f.clock.instant()), emitted[1])
+        assertEquals(f.before.notifications, f.events.notifications)
+        return hiker
     }
-    private fun editable(name: String) { completed(); assertEquals(f.update, f.profile(name).personal) }
+    private fun editable(name: String) { assertEquals(f.update, f.profile(name).personal) }
     private fun successfulUpdate() {
-        completed(); assertEquals(true, f.result)
+        assertEquals(true, f.result)
         val target = assertNotNull(f.resolver.resolve(f.actor), "A successful update needs a trusted hiker")
         val old = f.before.hikers.getValue(target)
         val updated = assertNotNull(f.hikers.find(target))
         assertEquals(old.copy(personal = f.update), updated, "Only editable fields may change")
         assertEquals(f.before.hikers.keys, f.hikers.records.keys)
         f.before.hikers.filterKeys { it != target }.forEach { (id, record) -> assertEquals(record, f.hikers.find(id)) }
+        assertEquals(listOf(HikerPersonalInformationUpdated(target,
+            PersonalInformation(f.update.names, f.update.phone, f.update.homeAddress,
+                f.update.emergencyContactName, f.update.emergencyContactPhone, f.update.skillLevel),
+            f.clock.instant())), f.events.emitted.drop(f.before.events.size))
+        assertEquals(f.before.notifications, f.events.notifications)
         assertEquals(f.before.signUps, f.signUps)
         assertEquals(f.before.invitations, f.invitations.records)
     }
     private fun noNewRecords() {
-        completed(); assertEquals(f.before.hikers, f.hikers.records, "No hiker or embedded waiver may change")
+        assertEquals(f.before.hikers, f.hikers.records, "No hiker or embedded waiver may change")
         assertEquals(f.before.events, f.events.emitted); assertEquals(f.before.notifications, f.events.notifications)
     }
     init {
@@ -56,8 +70,7 @@ class HikerBaselineSteps : En {
         Given("waiverAccepted in the RegisterHikerDto is false") { f.fields["waiverAccepted"] = "false" }
         When("the application command registerHiker is invoked with that RegisterHikerDto") {
             f.registration = f.dto(); f.before = f.snapshot()
-            try { f.id = f.registerCommand.registerHiker(f.registration) }
-            catch (missing: MissingBaselineCommand) { f.missing = missing }
+            f.id = f.registerCommand.registerHiker(f.registration)
         }
         Then("a new hiker is created with a returned UUID") { created(); Unit }
         Then("the hiker's names, email, phone, home address, birth date, emergency contact and skill level equal the DTO fields") {
@@ -72,9 +85,9 @@ class HikerBaselineSteps : En {
             assertTrue(f.passwords.matches(f.registration.password, hash))
         }
         Then("the hiker's waiver acceptance is recorded at {string}") { time: String -> assertEquals(OffsetDateTime.parse(time).toInstant(), assertNotNull(created().waiver).time) }
-        Then("invitation code {string} is marked used") { code: String -> completed(); assertEquals(true, f.invitations.records[code]) }
+        Then("invitation code {string} is marked used") { code: String -> assertEquals(true, f.invitations.records[code]) }
         Then("the hiker can authenticate using the supplied credentials") {
-            completed(); val h = assertNotNull(f.hikers.byEmail(f.registration.email))
+            val h = assertNotNull(f.hikers.byEmail(f.registration.email))
             assertTrue(f.passwords.matches(f.registration.password, h.hash)); assertFalse(f.passwords.matches("wrong-password", h.hash))
         }
         Then("a new adult hiker is created with ACTIVE membership") {
@@ -94,11 +107,11 @@ class HikerBaselineSteps : En {
             val w = assertNotNull(created().waiver); val instant = OffsetDateTime.parse(time).toInstant()
             assertEquals(instant, w.time); assertEquals(instant, w.guardianTime)
         }
-        Then("registration is rejected with a null result") { completed(); assertNull(f.id) }
+        Then("registration is rejected with a null result") { assertNull(f.id) }
         Then("no hiker or waiver record is created") { noNewRecords() }
         Then("no additional hiker or waiver record is created") { noNewRecords() }
-        Then("invitation code {string} remains unused") { code: String -> completed(); assertEquals(false, f.invitations.records[code]) }
-        Then("invitation code state is unchanged") { completed(); assertEquals(f.before.invitations, f.invitations.records) }
+        Then("invitation code {string} remains unused") { code: String -> assertEquals(false, f.invitations.records[code]) }
+        Then("invitation code state is unchanged") { assertEquals(f.before.invitations, f.invitations.records) }
         Given("trusted authenticated actor subject {string} resolves to hiker {string}") { subject: String, name: String ->
             f.actor = AuthenticatedActor(subject); f.resolver.accounts[subject] = f.seed(name)
         }
@@ -120,29 +133,28 @@ class HikerBaselineSteps : En {
         Given("the trusted actor's authenticated session has expired") { f.resolver.expired += f.actor.subject }
         When("the application command updateHikerPersonalInformation is invoked with that actor and UpdateHikerPersonalInformationDto") {
             f.before = f.snapshot()
-            try { f.result = f.updateCommand.updateHikerPersonalInformation(f.actor, f.update) }
-            catch (missing: MissingBaselineCommand) { f.missing = missing }
+            f.result = f.updateCommand.updateHikerPersonalInformation(f.actor, f.update)
         }
         Then("the command returns true") { successfulUpdate() }
-        Then("the command returns false") { completed(); assertEquals(false, f.result) }
+        Then("the command returns false") { assertEquals(false, f.result) }
         Then("Alex's names, phone, address, emergency contact and skill equal the DTO fields") { editable("Alex") }
         Then("Alex's editable profile fields equal the DTO fields") { editable("Alex") }
         Then("Bea's editable profile fields equal the DTO fields") { editable("Bea") }
         Then("Alex's email remains {string} and birth date remains {string}") { email: String, birth: String ->
-            completed(); assertEquals(email, f.profile("Alex").email); assertEquals(LocalDate.parse(birth), f.profile("Alex").birth)
+            assertEquals(email, f.profile("Alex").email); assertEquals(LocalDate.parse(birth), f.profile("Alex").birth)
         }
         Then("Alex's membership, certification and organizer level are unchanged") {
-            completed(); val old = f.before.hikers.getValue(f.names.getValue("Alex")); val now = f.profile("Alex")
+            val old = f.before.hikers.getValue(f.names.getValue("Alex")); val now = f.profile("Alex")
             assertEquals(old.membership, now.membership); assertEquals(old.certification, now.certification); assertEquals(old.organizerLevel, now.organizerLevel)
         }
         Then("Alex's password and recorded waiver acceptance are unchanged") {
-            completed(); val old = f.before.hikers.getValue(f.names.getValue("Alex")); val now = f.profile("Alex")
+            val old = f.before.hikers.getValue(f.names.getValue("Alex")); val now = f.profile("Alex")
             assertEquals(old.hash, now.hash); assertEquals(old.waiver, now.waiver)
         }
-        Then("^Alex's membership remains (ACTIVE|EXPIRED|SUSPENDED)$") { status: String -> completed(); assertEquals(MembershipStatus.valueOf(status), f.profile("Alex").membership) }
-        Then("all existing sign-ups remain unchanged") { completed(); assertEquals(f.before.signUps, f.signUps) }
-        Then("Alex's profile is unchanged") { completed(); assertEquals(f.before.hikers[f.names["Alex"]], f.profile("Alex")) }
-        Then("all hiker profiles are unchanged") { completed(); assertEquals(f.before.hikers, f.hikers.records) }
-        Then("no domain records change and no notification is attempted") { completed(); assertEquals(f.before, f.snapshot()) }
+        Then("^Alex's membership remains (ACTIVE|EXPIRED|SUSPENDED)$") { status: String -> assertEquals(MembershipStatus.valueOf(status), f.profile("Alex").membership) }
+        Then("all existing sign-ups remain unchanged") { assertEquals(f.before.signUps, f.signUps) }
+        Then("Alex's profile is unchanged") { assertEquals(f.before.hikers[f.names["Alex"]], f.profile("Alex")) }
+        Then("all hiker profiles are unchanged") { assertEquals(f.before.hikers, f.hikers.records) }
+        Then("no domain records change and no notification is attempted") { assertEquals(f.before, f.snapshot()) }
     }
 }

@@ -17,7 +17,7 @@ Date: November 8, 2026
 
 ## 1. Executive Summary
 
-This document presents the domain design and implementation approach for the Cairn Hiking Event Management System (CAR-HMS). It is intended for the course instructor, teaching assistants and project team. It covers the domain models, tactical design decisions and Level 1 and Level 2 use case realizations for hiker management, hike browsing and lifecycle, registrations, waitlists and reminders, together with the Kotlin implementation and executable Cucumber contracts described by Deliverable 2.
+This document presents the domain design and implementation approach for the Cairn Hiking Event Management System (CAR-HMS). It covers the domain models, tactical design decisions and Level 1 and Level 2 use case realizations for hiker management, hike browsing and lifecycle, registrations, waitlists and reminders, together with the Kotlin implementation and executable Cucumber contracts described by Deliverable 2.
 
 ## 2. Team and Roles
 
@@ -32,13 +32,13 @@ This document presents the domain design and implementation approach for the Cai
 
 ## 3. Assumptions and Design Choices
 
-- We assume that HikerFacade coordinates registration and personal information update and that invitation records are managed within the same module. In this proposed design, Hiker stores the email and password hash. This ownership must be confirmed with the team if accounts or invitations are assigned to another module.
+- We assume that HikerFacade coordinates registration and personal information update and that invitation records are managed within the same module. The implementation extends the shared Hiker aggregate, which stores email and password hash, and preserves the existing membership, certification and browsing behaviour.
 
 - Hiker and Invitation are separate aggregate roots. Hiker contains PersonalInformation and WaiverAcceptance value objects. Invitation is identified by its code.
 
 - Password hashing uses an injected service. Registration time comes from an injectable application clock. A person aged exactly 18 is an adult. A minor must provide a guardian name and guardian waiver acceptance in addition to their own waiver acceptance following the supplied registration scenarios.
 
-- We assume that creating the hiker and consuming the invitation form one atomic operation. If either change fails, neither is kept. Domain events are published after successful completion. The implementation must also prevent concurrent reuse of an invitation and duplicate email registration; two save calls alone do not guarantee these properties.
+- We assume that creating the hiker and consuming the invitation form one atomic operation. If either change fails, neither is kept. Domain events are published after successful completion. The RegistrationRepository port requires an atomic commit with duplicate-email and invitation-reuse checks. Its synchronized in-memory implementation is in test sources; a transactional database adapter and reliable event delivery remain infrastructure work.
 
 - Personal information updates identify the target from the trusted authenticated actor. Expired or suspended membership does not prevent the update. The notes in the diagrams describe processing and state changes; they are not additional method calls. Method and event names were chosen for this design.
 
@@ -86,34 +86,30 @@ The visitor submits RegisterHikerDto to RegisterHikerApplication. The applicatio
 [See diagram](diagrams/register-hiker-level1.png)
 
 #### Level 2: validation
-HikerFacade retrieves the invitation using InvitationRepository and checks email uniqueness using HikerRepository. RegistrationValidationService checks the invitation, required fields, age and waiver requirements. If validation fails, the command returns null without saving a hiker, consuming the invitation or emitting a change event.
+HikerFacade retrieves the invitation using InvitationRepository and checks email uniqueness using HikerRepository. RegistrationValidationService checks the invitation, required fields, age and waiver requirements. If validation fails, the command returns null without saving a hiker.
 [See diagram](diagrams/register-hiker-level2-validation.png)
 
 #### Level 2: hiker creation
-After validation succeeds, HikerFactory creates a Hiker with a new UUID, a password hash, the supplied personal information, recorded waiver acceptance and ACTIVE membership. HikerRepository saves the new aggregate. The operation continues with invitation consumption before reporting success.
 This phase runs only after validation succeeds. Registration then continues with invitation consumption in Phase C. Creating the hiker and consuming the invitation must succeed together; otherwise, neither change is kept. Success is returned and domain events are published only after both changes complete.
 [See diagram](diagrams/register-hiker-level2-creation.png)
 
 #### Level 2: invitation consumption and domain events
-HikerFacade asks the Invitation to mark itself used and saves it through InvitationRepository. Hiker creation and invitation consumption must complete atomically. After successful completion, the facade emits HikerRegistered and InvitationUsed, then returns the new hiker’s UUID.
-HikerRegistered covers creation, initial ACTIVE membership and recorded waiver acceptance. InvitationUsed identifies the consumed code and the registered hiker. Event payloads must describe these changes consistently with the contracts.
-The three Level 2 diagrams show consecutive phases of one registerHiker invocation. They are not separate application commands. No registration email is assumed.
+HikerRegistered covers creation, initial ACTIVE membership and recorded waiver acceptance. InvitationUsed identifies the consumed code and the registered hiker. 
 [See diagram](diagrams/register-hiker-level2-events.png)
 
 ### 5.2 Update Hiker Personal Information
 
 #### Level 1
-The application receives the trusted authenticated actor and the update DTO. HikerFacade coordinates changes to that actor’s own profile. A successful update returns true. An invalid session or an actor without a hiker account returns false, following the supplied scenarios.
+The application receives the trusted authenticated actor and the update DTO. HikerFacade coordinates changes to that actor’s own profile. A successful update returns true. An invalid session or an actor without a hiker account returns false.
 [See diagram](diagrams/update-personal-information-level1.png)
 
 #### Level 2
 AuthenticatedHikerResolver resolves the hiker identifier from the trusted actor and checks session validity. HikerFacade retrieves the Hiker through HikerRepository and delegates the profile change to the Hiker.
 The editable fields are names, phone, home address, emergency contact information and skill level. Email, date of birth, membership, certification, organizer level, password and recorded waiver acceptance remain unchanged. Existing sign-ups are also unchanged.
-After saving the updated hiker, the facade emits HikerPersonalInformationUpdated and returns true. Rejected updates do not change domain records or emit a change event. Expired or suspended membership does not block this operation.
+After saving the updated hiker, the facade emits HikerPersonalInformationUpdated and returns true. 
 [See diagram](diagrams/update-personal-information-level2.png)
 
 ### 5.3 Update Hiker Membership Status
-
 #### Level 1
 [See diagram](diagrams/5.3-level1.png)
 
@@ -150,6 +146,7 @@ After saving the updated hiker, the facade emits HikerPersonalInformationUpdated
 ### 5.11 Send Hike Reminder
 
 ## 6. AI Assistance Declaration
-We used OpenAI Codex to help configure Gradle and prepare the Cucumber steps, test fixtures and stubs for Register Hiker and Update Personal Information. I asked it to follow the existing contracts and interfaces, fix overlapping step definitions and keep command behavior unimplemented for the initial baseline. Codex reported that compilation passed and a dry run found no undefined or ambiguous steps. All 23 scenarios failed because the commands were unavailable. Business behavior has not been verified yet. I still need to review the generated code and rerun the tests after implementation.
+
+Lina : I used OpenAI Codex to help write the Kotlin code for Register Hiker and Update Personal Information. I asked it to follow our existing contracts, reuse the shared Hiker model and update the Cucumber steps and test stubs. I also asked it to add checks that the results match the contracts, such as creating a hiker after valid registration and keeping protected information unchanged during a profile update. I verified the code by running hikerContracts in my terminal: all 23 scenarios passed
 
 ## 7. References

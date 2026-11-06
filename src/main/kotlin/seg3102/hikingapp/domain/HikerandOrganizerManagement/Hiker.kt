@@ -26,10 +26,6 @@ data class WaiverAcceptance(
 /**
  * Entity and aggregate root. Identity is the id.
  *
- * TEAM NOTE (Register Hiker / Update Personal Information): this class holds the state and the behaviour
- * needed by Update Membership Status, Record Leader Certification and Browse Hikes. Add the behaviour of your
- * own use cases here (for example updatePersonalInformation) and add a HikerFactory next to it.
- * The mutable state has a private setter so it can only change through behaviour methods.
  */
 class Hiker(
     val id: UUID,
@@ -56,6 +52,10 @@ class Hiker(
 
     val skillLevel: SkillLevel
         get() = personalInformation.skillLevel
+
+    fun updatePersonalInformation(information: PersonalInformation) {
+        personalInformation = information
+    }
 
     /** Diagram 5.3: returns the previous status so the facade can describe the change in the event. */
     fun changeMembershipStatus(newStatus: MembershipStatus): MembershipStatus {

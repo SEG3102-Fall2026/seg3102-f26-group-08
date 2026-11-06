@@ -7,18 +7,18 @@ import seg3102.hikingapp.application.dtos.queries.UpdateHikerPersonalInformation
 import seg3102.hikingapp.application.usecases.UpdateHiker
 import seg3102.hikingapp.domain.HikerandOrganizerManagement.HikerFacade
 import seg3102.hikingapp.domain.HikerandOrganizerManagement.LeaderCertification
+import seg3102.hikingapp.domain.HikerandOrganizerManagement.PersonalInformation
 
 /** Application command implementation of Update Hiker (level 1 diagrams 5.2, 5.3 and 5.4). */
 class UpdateHikerApplication(private val hikerFacade: HikerFacade) : UpdateHiker {
 
-    /**
-     * TEAM NOTE: Update Personal Information (diagram 5.2) belongs to its owner. Replace this body with
-     * the call to HikerFacade; the contract step bindings for it are in HikerContractFixture.
-     */
     override fun updateHikerPersonalInformation(
         actor: AuthenticatedActor,
         hikerInfo: UpdateHikerPersonalInformationDto
-    ): Boolean = TODO("Update Personal Information is implemented by its owner (diagram 5.2)")
+    ): Boolean = hikerFacade.updatePersonalInformation(actor,
+        PersonalInformation(
+            hikerInfo.names, hikerInfo.phone, hikerInfo.homeAddress, hikerInfo.emergencyContactName,
+            hikerInfo.emergencyContactPhone, hikerInfo.skillLevel))
 
     /** Diagram 5.3, level 1. */
     override fun updateHikerMembershipStatus(

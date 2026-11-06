@@ -3,7 +3,9 @@ package seg3102.hikingapp.contracts
 import io.cucumber.datatable.DataTable
 import seg3102.hikingapp.application.dtos.queries.*
 import seg3102.hikingapp.application.usecases.*
-import java.lang.reflect.Proxy
+import seg3102.hikingapp.domain.HikerandOrganizerManagement.*
+import seg3102.hikingapp.domain.shared.*
+import seg3102.hikingapp.application.usecases.implementation.*
 import java.time.*
 import java.util.UUID
 import javax.crypto.SecretKeyFactory
@@ -22,16 +24,20 @@ class HikerRepositoryStub {
     fun find(id: UUID) = records[id]
     fun byEmail(email: String) = records.values.find { it.email == email }
 }
-class InvitationRepositoryStub { val records = linkedMapOf<String, Boolean>() }
-class EventEmitterStub {
+class InvitationRepositoryStub : InvitationRepository {
+ val records = linkedMapOf<String, Boolean>()
+ override fun findByCode(code: String) = records[code]?.let { Invitation(code, it) }
+ override fun save(invitation: Invitation) { records[invitation.code] = invitation.used }
+}
+class EventEmitterStub : DomainEventEmitter {
     val emitted = mutableListOf<Any>()
     val notifications = mutableListOf<Any>()
-    fun emit(event: Any) { emitted.add(event) }
+    override fun emit(event: DomainEvent) { emitted.add(event) }
 }
-class AuthenticatedHikerResolverStub {
+class AuthenticatedHikerResolverStub : AuthenticatedHikerResolver {
     val accounts = linkedMapOf<String, UUID?>()
     val expired = mutableSetOf<String>()
-    fun resolve(actor: AuthenticatedActor) = if (actor.subject in expired) null else accounts[actor.subject]
+    override fun resolve(actor: AuthenticatedActor) = if (actor.subject in expired) null else accounts[actor.subject]
 }
 // Trusted JDK implementation. Fixed salt is solely for deterministic test fixtures.
 class PasswordServiceStub {
@@ -48,7 +54,6 @@ class HikerFactoryStub {
         UpdateHikerPersonalInformationDto(name, "613-555-0101", "10 Bank Street", "Sam", "613-555-0102", SkillLevel.BEGINNER),
         hash, Waiver(Instant.parse("2026-01-01T12:00:00Z")))
 }
-class MissingBaselineCommand(name: String) : UnsupportedOperationException("$name is intentionally unimplemented before the CI baseline")
 data class Snapshot(val hikers: Map<UUID, HikerRecord>, val invitations: Map<String, Boolean>,
     val signUps: List<SignUpRecord>, val events: List<Any>, val notifications: List<Any>)
 class HikerContractFixture {
@@ -68,16 +73,32 @@ class HikerContractFixture {
     lateinit var before: Snapshot
     var id: UUID? = null
     var result: Boolean? = null
-    var missing: MissingBaselineCommand? = null
-    // Test-only bindings: do not fabricate null/false results for unimplemented commands.
-    val registerCommand = object : RegisterHiker {
-        override fun registerHiker(hikerInfo: RegisterHikerDto): UUID? = throw MissingBaselineCommand("registerHiker")
+    private val repository = object : HikerRepository {
+        override fun findById(id: UUID): Hiker? = hikers.find(id)?.toDomain()
+        override fun findByEmail(email: String): Hiker? = hikers.byEmail(email)?.toDomain()
+        override fun save(hiker: Hiker) { hikers.save(hiker.toRecord()) }
     }
-    // No teammate behavior is implemented. Only the assigned method may be called.
-    val updateCommand = Proxy.newProxyInstance(UpdateHiker::class.java.classLoader, arrayOf(UpdateHiker::class.java)) { _, method, _ ->
-        if (method.name == "updateHikerPersonalInformation") throw MissingBaselineCommand(method.name)
-        error("Unexpected teammate command: ${method.name}")
-    } as UpdateHiker
+    private fun facade(): HikerFacade = HikerFacade(repository, object : AdministratorAuthority {
+        override fun isAdministrator(actor: AuthenticatedActor) = false
+    }, resolver, events, clock, RegistrationServices(invitations, object : HikerFactory {
+        override fun create(email: String, dateOfBirth: LocalDate, personalInformation: PersonalInformation,
+            passwordHash: String, waiverAcceptance: WaiverAcceptance) =
+            Hiker(UUID.randomUUID(), email, dateOfBirth, personalInformation, passwordHash, waiverAcceptance)
+    }, object : PasswordService {
+        override fun hash(password: String): String = java.util.Base64.getEncoder().encodeToString(passwords.hash(password).toByteArray())
+    }, object : RegistrationRepository {
+        override fun register(hiker: Hiker, invitation: Invitation): Boolean = synchronized(hikers) {
+            if (hikers.byEmail(hiker.email) != null || invitations.records[invitation.code] != false) false
+            else {
+                val record = hiker.toRecord()
+                hikers.save(record)
+                invitations.save(invitation)
+                true
+            }
+        }
+    }))
+    val registerCommand: RegisterHiker get() = RegisterHikerApplication(facade())
+    val updateCommand: UpdateHiker get() = UpdateHikerApplication(facade())
     fun seed(name: String): UUID = names.getOrPut(name) {
         val h = factory.seed(name, passwords.hash("existing-password")); hikers.save(h)
         signUps += SignUpRecord(UUID.randomUUID(), h.id, "CONFIRMED")
@@ -99,3 +120,17 @@ class HikerContractFixture {
         }
     }
 }
+
+private fun HikerRecord.toDomain() = Hiker(id, email, birth,
+    PersonalInformation(personal.names, personal.phone, personal.homeAddress,
+        personal.emergencyContactName, personal.emergencyContactPhone, personal.skillLevel),
+    java.util.Base64.getEncoder().encodeToString(hash.toByteArray()),
+    requireNotNull(waiver).let { WaiverAcceptance(it.time, it.guardian, it.guardianTime) },
+    membership, certification?.let { LeaderCertification(it, LocalDate.MIN, LocalDate.MAX) }, organizerLevel)
+
+private fun Hiker.toRecord() = HikerRecord(id, email, dateOfBirth,
+    personalInformation.let { UpdateHikerPersonalInformationDto(it.names, it.phone, it.homeAddress,
+        it.emergencyContactName, it.emergencyContactPhone, it.skillLevel) },
+    java.util.Base64.getDecoder().decode(passwordHash).toList(),
+    waiverAcceptance.let { Waiver(it.acceptedAt, it.guardianName, it.guardianAcceptedAt) },
+    membershipStatus, certification?.certificateNumber, organizerLevel)

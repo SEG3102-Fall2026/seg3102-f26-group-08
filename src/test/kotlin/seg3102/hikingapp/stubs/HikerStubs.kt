@@ -16,6 +16,8 @@ import java.util.UUID
 class InMemoryHikerRepository : HikerRepository {
     val records: MutableMap<UUID, Hiker> = linkedMapOf()
 
+    override fun findByEmail(email: String): Hiker? = records.values.find { it.email == email }?.let { copyOf(it) }
+
     override fun findById(id: UUID): Hiker? = records[id]?.let { copyOf(it) }
 
     override fun save(hiker: Hiker) {
