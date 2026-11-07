@@ -71,7 +71,7 @@ class BrowseHikesFixture {
                 id = id,
                 email = "$subject@example.com",
                 dateOfBirth = LocalDate.parse("2000-10-10"),
-                personalInformation = PersonalInformation("Alex", "613-555-0101", "10 Bank Street", "Sam", "613-555-0102", skill),
+                personalInformation = PersonalInformation("Alex", "613-555-0101", "10 Bank Street", "Sam", "613-555-0102", skill, LocalDate.parse("2000-10-10")),
                 passwordHash = "hash-of-existing-password",
                 waiverAcceptance = WaiverAcceptance(Instant.parse("2026-01-01T12:00:00Z"))
             )

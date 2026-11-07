@@ -7,7 +7,6 @@ import seg3102.hikingapp.application.dtos.queries.UpdateHikerPersonalInformation
 import seg3102.hikingapp.application.usecases.UpdateHiker
 import seg3102.hikingapp.domain.HikerandOrganizerManagement.HikerFacade
 import seg3102.hikingapp.domain.HikerandOrganizerManagement.LeaderCertification
-import seg3102.hikingapp.domain.HikerandOrganizerManagement.PersonalInformation
 
 /** Application command implementation of Update Hiker (level 1 diagrams 5.2, 5.3 and 5.4). */
 class UpdateHikerApplication(private val hikerFacade: HikerFacade) : UpdateHiker {
@@ -15,10 +14,7 @@ class UpdateHikerApplication(private val hikerFacade: HikerFacade) : UpdateHiker
     override fun updateHikerPersonalInformation(
         actor: AuthenticatedActor,
         hikerInfo: UpdateHikerPersonalInformationDto
-    ): Boolean = hikerFacade.updatePersonalInformation(actor,
-        PersonalInformation(
-            hikerInfo.names, hikerInfo.phone, hikerInfo.homeAddress, hikerInfo.emergencyContactName,
-            hikerInfo.emergencyContactPhone, hikerInfo.skillLevel))
+    ): Boolean = hikerFacade.updatePersonalInformation(actor, hikerInfo)
 
     /** Diagram 5.3, level 1. */
     override fun updateHikerMembershipStatus(

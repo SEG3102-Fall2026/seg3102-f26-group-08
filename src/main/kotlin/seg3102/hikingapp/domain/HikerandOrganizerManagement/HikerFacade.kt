@@ -11,9 +11,6 @@ import java.util.UUID
 /**
  * Facade of the Hiker and Organizer Management sub-domain.
  *
- * TEAM NOTE: registerHiker and updatePersonalInformation (Register Hiker and Update Personal Information)
- * are added here by their owner. Extra collaborators (InvitationRepository, HikerFactory, ...) are added to the
- * constructor, and the construction in the tests (see AdministrationFixture and BrowseHikesFixture) is updated.
  */
 class HikerFacade(
     private val hikers: HikerRepository,
@@ -25,30 +22,35 @@ class HikerFacade(
 ) {
     fun registerHiker(info: RegisterHikerDto): UUID? {
         val services = checkNotNull(registration) { "Registration services are required" }
-        val today = java.time.LocalDate.now(clock)
-        if (!services.validation.isValid(info, today)) return null
-        val invitation = services.invitations.findByCode(info.invitationCode) ?: return null
-        if (invitation.used || hikers.findByEmail(info.email) != null) return null
-        val now = clock.instant()
-        val minor = info.dateOfBirth.plusYears(18).isAfter(today)
-        val personal = PersonalInformation(info.names, info.phone, info.homeAddress,
-            info.emergencyContactName, info.emergencyContactPhone, info.skillLevel)
-        val waiver = WaiverAcceptance(now, if (minor) info.guardianName else null, if (minor) now else null)
-        val hiker = services.factory.create(info.email, info.dateOfBirth, personal,
-            services.passwords.hash(info.password), waiver)
-        invitation.markUsed()
-        if (!services.registrations.register(hiker, invitation)) return null
-        events.emit(HikerRegistered(hiker.id, personal, waiver, now))
-        events.emit(InvitationUsed(invitation.code, hiker.id, now))
+        // All reads and writes share the transaction's isolation, including duplicate/reuse checks.
+        val hiker = services.transaction.atomic {
+            val invitation = services.invitations.findByCode(info.invitationCode)
+            val emailExists = hikers.existsByEmail(info.email)
+            val now = java.time.ZonedDateTime.now(clock)
+            if (!services.validation.validate(info, invitation, emailExists, now.toLocalDate())) {
+                return@atomic null
+            }
+            val newHiker = services.factory.create(info, now)
+            hikers.save(newHiker)
+            checkNotNull(invitation).markUsed()
+            services.invitations.save(invitation)
+            newHiker
+        } ?: return null
+        // atomic returns only after both saves have committed.
+        val registeredAt = hiker.waiverAcceptance.acceptedAt.toInstant()
+        events.emit(HikerRegistered(hiker.id, hiker.personalInformation, hiker.waiverAcceptance, registeredAt))
+        events.emit(InvitationUsed(info.invitationCode, hiker.id, registeredAt))
         return hiker.id
     }
 
-    fun updatePersonalInformation(actor: AuthenticatedActor, information: PersonalInformation): Boolean {
-        val id = hikerResolver.resolve(actor) ?: return false
+    fun updatePersonalInformation(actor: AuthenticatedActor,
+        information: seg3102.hikingapp.application.dtos.queries.UpdateHikerPersonalInformationDto): Boolean {
+        val id = hikerResolver.resolveValidHikerId(actor) ?: return false
         val hiker = hikers.findById(id) ?: return false
+        // The diagrams/contracts specify no additional invalid-input rules for this typed DTO.
         hiker.updatePersonalInformation(information)
         hikers.save(hiker)
-        events.emit(HikerPersonalInformationUpdated(id, information, clock.instant()))
+        events.emit(HikerPersonalInformationUpdated(id, hiker.personalInformation, clock.instant()))
         return true
     }
 

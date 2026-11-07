@@ -4,24 +4,34 @@ import seg3102.hikingapp.application.dtos.queries.MembershipStatus
 import seg3102.hikingapp.application.dtos.queries.SkillLevel
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZonedDateTime
+import java.time.ZoneOffset
+import seg3102.hikingapp.application.dtos.queries.UpdateHikerPersonalInformationDto
 import java.util.UUID
 
-/** Value object of the Hiker aggregate: the profile fields a hiker may edit. */
+/** Profile value object, including the birth date protected from profile updates. */
 data class PersonalInformation(
     val names: String,
     val phone: String,
     val homeAddress: String,
     val emergencyContactName: String,
     val emergencyContactPhone: String,
-    val skillLevel: SkillLevel
+    val skillLevel: SkillLevel,
+    val dateOfBirth: LocalDate
 )
 
 /** Value object of the Hiker aggregate. Guardian fields are null for adults. */
 data class WaiverAcceptance(
-    val acceptedAt: Instant,
+    val acceptedAt: ZonedDateTime,
     val guardianName: String? = null,
-    val guardianAcceptedAt: Instant? = null
-)
+    val guardianAcceptedAt: ZonedDateTime? = null,
+    val waiverAccepted: Boolean = true,
+    val guardianWaiverAccepted: Boolean? = guardianAcceptedAt?.let { true }
+) {
+    /** Compatibility for existing administration/browsing callers using UTC instants. */
+    constructor(acceptedAt: Instant, guardianName: String? = null, guardianAcceptedAt: Instant? = null) :
+        this(acceptedAt.atZone(ZoneOffset.UTC), guardianName, guardianAcceptedAt?.atZone(ZoneOffset.UTC))
+}
 
 /**
  * Entity and aggregate root. Identity is the id.
@@ -30,7 +40,7 @@ data class WaiverAcceptance(
 class Hiker(
     val id: UUID,
     val email: String,
-    val dateOfBirth: LocalDate,
+    dateOfBirth: LocalDate,
     personalInformation: PersonalInformation,
     val passwordHash: String,
     val waiverAcceptance: WaiverAcceptance,
@@ -38,7 +48,7 @@ class Hiker(
     certification: LeaderCertification? = null,
     organizerLevel: SkillLevel? = null
 ) {
-    var personalInformation: PersonalInformation = personalInformation
+    var personalInformation: PersonalInformation = personalInformation.copy(dateOfBirth = dateOfBirth)
         private set
 
     var membershipStatus: MembershipStatus = membershipStatus
@@ -50,12 +60,25 @@ class Hiker(
     var organizerLevel: SkillLevel? = organizerLevel
         private set
 
+    /** Compatibility accessor; birth date is held by PersonalInformation as in the class diagram. */
+    val dateOfBirth: LocalDate
+        get() = personalInformation.dateOfBirth
+
     val skillLevel: SkillLevel
         get() = personalInformation.skillLevel
 
-    fun updatePersonalInformation(information: PersonalInformation) {
-        personalInformation = information
+    fun updatePersonalInformation(information: UpdateHikerPersonalInformationDto) {
+        personalInformation = personalInformation.copy(
+            names = information.names, phone = information.phone, homeAddress = information.homeAddress,
+            emergencyContactName = information.emergencyContactName,
+            emergencyContactPhone = information.emergencyContactPhone, skillLevel = information.skillLevel)
     }
+
+    /** Class-diagram names; existing teammate methods remain compatible. */
+    fun updateMembershipStatus(status: MembershipStatus): MembershipStatus = changeMembershipStatus(status)
+
+    fun recordLeaderCertification(certification: LeaderCertification, level: SkillLevel) =
+        recordCertification(certification, level)
 
     /** Diagram 5.3: returns the previous status so the facade can describe the change in the event. */
     fun changeMembershipStatus(newStatus: MembershipStatus): MembershipStatus {

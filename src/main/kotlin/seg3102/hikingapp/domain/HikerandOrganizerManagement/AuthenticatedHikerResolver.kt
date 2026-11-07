@@ -10,4 +10,7 @@ import java.util.UUID
  */
 interface AuthenticatedHikerResolver {
     fun resolve(actor: AuthenticatedActor): UUID?
+
+    /** Sequence-diagram name; resolve already checks session validity. */
+    fun resolveValidHikerId(actor: AuthenticatedActor): UUID? = resolve(actor)
 }

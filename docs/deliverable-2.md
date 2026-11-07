@@ -17,7 +17,7 @@ Date: November 8, 2026
 
 ## 1. Executive Summary
 
-This document presents the domain design and implementation approach for the Cairn Hiking Event Management System (CAR-HMS). It covers the domain models, tactical design decisions and Level 1 and Level 2 use case realizations for hiker management, hike browsing and lifecycle, registrations, waitlists and reminders, together with the Kotlin implementation and executable Cucumber contracts described by Deliverable 2.
+This document presents the domain design and implementation approach for the Cairn Hiking Event Management System (CAR-HMS).It is intended for the course instructor, teaching assistants and project team. It covers the domain models, tactical design decisions and Level 1 and Level 2 use case realizations for hiker management, hike browsing and lifecycle, registrations, waitlists and reminders, together with the Kotlin implementation and executable Cucumber contracts described by Deliverable 2.
 
 ## 2. Team and Roles
 
@@ -38,7 +38,7 @@ This document presents the domain design and implementation approach for the Cai
 
 - Password hashing uses an injected service. Registration time comes from an injectable application clock. A person aged exactly 18 is an adult. A minor must provide a guardian name and guardian waiver acceptance in addition to their own waiver acceptance following the supplied registration scenarios.
 
-- We assume that creating the hiker and consuming the invitation form one atomic operation. If either change fails, neither is kept. Domain events are published after successful completion. The RegistrationRepository port requires an atomic commit with duplicate-email and invitation-reuse checks. Its synchronized in-memory implementation is in test sources; a transactional database adapter and reliable event delivery remain infrastructure work.
+- Creating the hiker and marking the invitation used happen within one RegistrationTransaction. If either save fails, both changes are rolled back. Domain events are emitted only after successful completion. This behavior is verified using an in-memory test stub.
 
 - Personal information updates identify the target from the trusted authenticated actor. Expired or suspended membership does not prevent the update. The notes in the diagrams describe processing and state changes; they are not additional method calls. Method and event names were chosen for this design.
 
@@ -53,7 +53,8 @@ This document presents the domain design and implementation approach for the Cai
 ## 4. Domain Models (Class Diagrams)
 
 ### 4.1. HikerandOrganizerManagement
-[See diagram](diagrams/hiker-domain.png)
+
+![4.1. HikerandOrganizerManagement](diagrams/hiker-domain.png)
 
 ### 4.2 Hike Management
 
@@ -63,11 +64,11 @@ This document presents the domain design and implementation approach for the Cai
 
 ### 4.5 Trail Catalog
 
-[See diagram](diagrams/4.5-trail-catalog-class-diagram.png)
+![4.5 Trail Catalog](diagrams/4.5-trail-catalog-class-diagram.png)
 
 ### 4.6 Reporting
 
-[See diagram](diagrams/4.6-reporting-class-diagram.png)
+![4.6 Reporting](diagrams/4.6-reporting-class-diagram.png)
 
 ### 4.7 Notifications and Reminders
 
@@ -75,7 +76,7 @@ This document presents the domain design and implementation approach for the Cai
 
 ### 4.9 Weather Forecasting
 
-[See diagram](diagrams/4.9-weather-forecasting-class-diagram.png)
+![4.9 Weather Forecasting](diagrams/4.9-weather-forecasting-class-diagram.png)
 
 ## 5. Use Case Realizations (Sequence Diagrams)
 
@@ -83,55 +84,68 @@ This document presents the domain design and implementation approach for the Cai
 
 #### Level 1
 The visitor submits RegisterHikerDto to RegisterHikerApplication. The application delegates registration to HikerFacade. Successful registration returns the new hiker’s UUID. An invalid invitation, duplicate email or invalid registration information results in null, following the supplied contract scenarios.
-[See diagram](diagrams/register-hiker-level1.png)
+
+![5.1 Register Hiker ? Level 1](diagrams/register-hiker-level1.png)
 
 #### Level 2: validation
 HikerFacade retrieves the invitation using InvitationRepository and checks email uniqueness using HikerRepository. RegistrationValidationService checks the invitation, required fields, age and waiver requirements. If validation fails, the command returns null without saving a hiker.
-[See diagram](diagrams/register-hiker-level2-validation.png)
+
+![5.1 Register Hiker ? Level 2: validation](diagrams/register-hiker-level2-validation.png)
 
 #### Level 2: hiker creation
 This phase runs only after validation succeeds. Registration then continues with invitation consumption in Phase C. Creating the hiker and consuming the invitation must succeed together; otherwise, neither change is kept. Success is returned and domain events are published only after both changes complete.
-[See diagram](diagrams/register-hiker-level2-creation.png)
+
+![5.1 Register Hiker ? Level 2: hiker creation](diagrams/register-hiker-level2-creation.png)
 
 #### Level 2: invitation consumption and domain events
 HikerRegistered covers creation, initial ACTIVE membership and recorded waiver acceptance. InvitationUsed identifies the consumed code and the registered hiker. 
-[See diagram](diagrams/register-hiker-level2-events.png)
+
+![5.1 Register Hiker ? Level 2: invitation consumption and domain events](diagrams/register-hiker-level2-events.png)
 
 ### 5.2 Update Hiker Personal Information
 
 #### Level 1
 The application receives the trusted authenticated actor and the update DTO. HikerFacade coordinates changes to that actor’s own profile. A successful update returns true. An invalid session or an actor without a hiker account returns false.
-[See diagram](diagrams/update-personal-information-level1.png)
+
+![5.2 Update Hiker Personal Information ? Level 1](diagrams/update-personal-information-level1.png)
 
 #### Level 2
 AuthenticatedHikerResolver resolves the hiker identifier from the trusted actor and checks session validity. HikerFacade retrieves the Hiker through HikerRepository and delegates the profile change to the Hiker.
 The editable fields are names, phone, home address, emergency contact information and skill level. Email, date of birth, membership, certification, organizer level, password and recorded waiver acceptance remain unchanged. Existing sign-ups are also unchanged.
 After saving the updated hiker, the facade emits HikerPersonalInformationUpdated and returns true. 
-[See diagram](diagrams/update-personal-information-level2.png)
+
+![5.2 Update Hiker Personal Information ? Level 2](diagrams/update-personal-information-level2.png)
 
 ### 5.3 Update Hiker Membership Status
 #### Level 1
-[See diagram](diagrams/5.3-level1.png)
+
+![5.3 Update Hiker Membership Status ? Level 1](diagrams/5.3-level1.png)
 
 #### Level 2
-[See diagram](diagrams/5.3-level2.png)
+
+![5.3 Update Hiker Membership Status ? Level 2](diagrams/5.3-level2.png)
 
 ### 5.4 Record Leader Certification  
 
 #### Level 1
-[See diagram](diagrams/5.4-level1.png)
+
+![5.4 Record Leader Certification ? Level 1](diagrams/5.4-level1.png)
 
 #### Level 2
-[See diagram](diagrams/5.4-level2.png)
+
+![5.4 Record Leader Certification ? Level 2](diagrams/5.4-level2.png)
 
 ### 5.5 Browse Hikes
 
 #### Level 1
-[See diagram](diagrams/5.5-level1.png)
+
+![5.5 Browse Hikes ? Level 1](diagrams/5.5-level1.png)
 
 #### Level 2
-[See diagram](diagrams/5.5-level2-eligibility.png)
-[See diagram](diagrams/5.5-level2-resolving-skill.png)
+
+![5.5 Browse Hikes ? Level 2](diagrams/5.5-level2-eligibility.png)
+
+![5.5 Browse Hikes ? Level 2](diagrams/5.5-level2-resolving-skill.png)
 
 ### 5.6 Sign Up for Hike
 

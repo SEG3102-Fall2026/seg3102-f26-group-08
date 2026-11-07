@@ -21,7 +21,10 @@ class HikerBaselineSteps : En {
         assertEquals(id, registered.hikerId)
         assertEquals(f.clock.instant(), registered.occurredAt)
         assertEquals(hiker.personal.names, registered.personalInformation.names)
-        assertEquals(hiker.waiver?.time, registered.waiverAcceptance.acceptedAt)
+        assertEquals(f.clock.zone, registered.waiverAcceptance.acceptedAt.zone)
+        assertTrue(registered.waiverAcceptance.waiverAccepted)
+        assertEquals(hiker.birth, registered.personalInformation.dateOfBirth)
+        assertEquals(hiker.waiver?.time, registered.waiverAcceptance.acceptedAt.toInstant())
         assertEquals(InvitationUsed(f.registration.invitationCode, id, f.clock.instant()), emitted[1])
         assertEquals(f.before.notifications, f.events.notifications)
         return hiker
@@ -37,7 +40,7 @@ class HikerBaselineSteps : En {
         f.before.hikers.filterKeys { it != target }.forEach { (id, record) -> assertEquals(record, f.hikers.find(id)) }
         assertEquals(listOf(HikerPersonalInformationUpdated(target,
             PersonalInformation(f.update.names, f.update.phone, f.update.homeAddress,
-                f.update.emergencyContactName, f.update.emergencyContactPhone, f.update.skillLevel),
+                f.update.emergencyContactName, f.update.emergencyContactPhone, f.update.skillLevel, old.birth),
             f.clock.instant())), f.events.emitted.drop(f.before.events.size))
         assertEquals(f.before.notifications, f.events.notifications)
         assertEquals(f.before.signUps, f.signUps)

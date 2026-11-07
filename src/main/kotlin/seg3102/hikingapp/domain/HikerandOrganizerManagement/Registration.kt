@@ -19,22 +19,25 @@ interface InvitationRepository {
 interface PasswordService { fun hash(password: String): String }
 
 interface HikerFactory {
-    fun create(email: String, dateOfBirth: LocalDate, personalInformation: PersonalInformation,
-               passwordHash: String, waiverAcceptance: WaiverAcceptance): Hiker
+    /** Generate a fresh UUID, hash the supplied password, and build the ACTIVE aggregate and value objects. */
+    fun create(hikerInfo: RegisterHikerDto, now: ZonedDateTime): Hiker
 }
 
-/** Atomically save both aggregates, enforcing unique email and unused invitation.
- * False means a competing registration won and neither supplied change is saved.
+/** Transaction boundary shared by HikerRepository and InvitationRepository.
+ * Reads/checks and both saves in the block must be isolated from competing registrations.
+ * Return only after commit; roll back both repositories on any exception (including commit failure).
+ * Production adapters must enforce unique email and single invitation use under concurrency.
  */
-interface RegistrationRepository {
-    fun register(hiker: Hiker, invitation: Invitation): Boolean
+interface RegistrationTransaction {
+    fun <T> atomic(operation: () -> T): T
 }
 
 class RegistrationValidationService {
-    fun isValid(info: RegisterHikerDto, today: LocalDate): Boolean {
+    fun validate(info: RegisterHikerDto, invitation: Invitation?, emailExists: Boolean, today: LocalDate): Boolean {
+        if (invitation == null || invitation.used || emailExists) return false
         if (listOf(info.invitationCode, info.names, info.email, info.password, info.phone,
                 info.homeAddress, info.emergencyContactName, info.emergencyContactPhone).any { it.isBlank() }) return false
-        if (!info.waiverAccepted || info.dateOfBirth.isAfter(today)) return false
+        if (!info.waiverAccepted) return false
         return !info.dateOfBirth.plusYears(18).isAfter(today) ||
             (!info.guardianName.isNullOrBlank() && info.guardianWaiverAccepted == true)
     }
@@ -47,5 +50,5 @@ data class HikerPersonalInformationUpdated(val hikerId: UUID,
     val personalInformation: PersonalInformation, val occurredAt: Instant) : DomainEvent
 
 data class RegistrationServices(val invitations: InvitationRepository, val factory: HikerFactory,
-    val passwords: PasswordService, val registrations: RegistrationRepository,
+    val transaction: RegistrationTransaction,
     val validation: RegistrationValidationService = RegistrationValidationService())
