@@ -17,7 +17,7 @@ Date: November 8, 2026
 
 ## 1. Executive Summary
 
-This document presents the domain design and implementation approach for the Cairn Hiking Event Management System (CAR-HMS). It covers the domain models, tactical design decisions and Level 1 and Level 2 use case realizations for hiker management, hike browsing and lifecycle, registrations, waitlists and reminders, together with the Kotlin implementation and executable Cucumber contracts described by Deliverable 2.
+This document presents the domain design and implementation approach for the Cairn Hiking Event Management System (CAR-HMS).It is intended for the course instructor, teaching assistants and project team. It covers the domain models, tactical design decisions and Level 1 and Level 2 use case realizations for hiker management, hike browsing and lifecycle, registrations, waitlists and reminders, together with the Kotlin implementation and executable Cucumber contracts described by Deliverable 2.
 
 ## 2. Team and Roles
 

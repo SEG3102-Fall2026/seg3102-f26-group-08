@@ -7,32 +7,43 @@ import seg3102.hikingapp.domain.HikerandOrganizerManagement.*
 import seg3102.hikingapp.domain.shared.*
 import seg3102.hikingapp.application.usecases.implementation.*
 import java.time.*
+import seg3102.hikingapp.stubs.StubHikerFactory
 import java.util.UUID
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
 // Test observation schema, not production domain classes.
-data class Waiver(val time: Instant, val guardian: String? = null, val guardianTime: Instant? = null)
+data class Waiver(val time: Instant, val guardian: String? = null, val guardianTime: Instant? = null,
+    val zone: ZoneId = ZoneOffset.UTC, val accepted: Boolean = true, val guardianAccepted: Boolean? = guardianTime?.let { true })
 data class HikerRecord(val id: UUID, val email: String, val birth: LocalDate,
     val personal: UpdateHikerPersonalInformationDto, val hash: List<Byte>, val waiver: Waiver?,
     val membership: MembershipStatus = MembershipStatus.ACTIVE,
     val certification: String? = null, val organizerLevel: SkillLevel? = null)
 data class SignUpRecord(val id: UUID, val hiker: UUID, val status: String)
 class HikerRepositoryStub {
+    var failAfterSave = false
     val records = linkedMapOf<UUID, HikerRecord>()
-    fun save(hiker: HikerRecord) { records[hiker.id] = hiker }
+    fun save(hiker: HikerRecord) {
+        records[hiker.id] = hiker
+        check(!failAfterSave) { "Injected hiker save failure" }
+    }
     fun find(id: UUID) = records[id]
     fun byEmail(email: String) = records.values.find { it.email == email }
 }
 class InvitationRepositoryStub : InvitationRepository {
+ var failAfterSave = false
  val records = linkedMapOf<String, Boolean>()
  override fun findByCode(code: String) = records[code]?.let { Invitation(code, it) }
- override fun save(invitation: Invitation) { records[invitation.code] = invitation.used }
+ override fun save(invitation: Invitation) {
+     records[invitation.code] = invitation.used
+     check(!failAfterSave) { "Injected invitation save failure" }
+ }
 }
 class EventEmitterStub : DomainEventEmitter {
     val emitted = mutableListOf<Any>()
     val notifications = mutableListOf<Any>()
-    override fun emit(event: DomainEvent) { emitted.add(event) }
+    var onEmit: (DomainEvent) -> Unit = {}
+    override fun emit(event: DomainEvent) { onEmit(event); emitted.add(event) }
 }
 class AuthenticatedHikerResolverStub : AuthenticatedHikerResolver {
     val accounts = linkedMapOf<String, UUID?>()
@@ -73,27 +84,53 @@ class HikerContractFixture {
     lateinit var before: Snapshot
     var id: UUID? = null
     var result: Boolean? = null
+    val calls = mutableListOf<String>()
+    var failAtCommit = false
     private val repository = object : HikerRepository {
         override fun findById(id: UUID): Hiker? = hikers.find(id)?.toDomain()
-        override fun findByEmail(email: String): Hiker? = hikers.byEmail(email)?.toDomain()
-        override fun save(hiker: Hiker) { hikers.save(hiker.toRecord()) }
+        override fun findByEmail(email: String): Hiker? {
+            calls += "existsByEmail"
+            return hikers.byEmail(email)?.toDomain()
+        }
+        override fun save(hiker: Hiker) { calls += "hiker.save"; hikers.save(hiker.toRecord()) }
     }
     private fun facade(): HikerFacade = HikerFacade(repository, object : AdministratorAuthority {
         override fun isAdministrator(actor: AuthenticatedActor) = false
-    }, resolver, events, clock, RegistrationServices(invitations, object : HikerFactory {
-        override fun create(email: String, dateOfBirth: LocalDate, personalInformation: PersonalInformation,
-            passwordHash: String, waiverAcceptance: WaiverAcceptance) =
-            Hiker(UUID.randomUUID(), email, dateOfBirth, personalInformation, passwordHash, waiverAcceptance)
-    }, object : PasswordService {
-        override fun hash(password: String): String = java.util.Base64.getEncoder().encodeToString(passwords.hash(password).toByteArray())
-    }, object : RegistrationRepository {
-        override fun register(hiker: Hiker, invitation: Invitation): Boolean = synchronized(hikers) {
-            if (hikers.byEmail(hiker.email) != null || invitations.records[invitation.code] != false) false
-            else {
-                val record = hiker.toRecord()
-                hikers.save(record)
-                invitations.save(invitation)
-                true
+    }, resolver, events, clock, RegistrationServices(object : InvitationRepository {
+        override fun findByCode(code: String): Invitation? {
+            calls += "findByCode"
+            return invitations.findByCode(code)
+        }
+        override fun save(invitation: Invitation) {
+            check(invitation.used) { "Invitation must be marked used before saving" }
+            calls += "invitation.save"
+            invitations.save(invitation)
+        }
+    }, object : HikerFactory {
+        private val delegate = StubHikerFactory(object : PasswordService {
+            override fun hash(password: String): String {
+                calls += "password.hash"
+                return java.util.Base64.getEncoder().encodeToString(passwords.hash(password).toByteArray())
+            }
+        })
+        override fun create(hikerInfo: RegisterHikerDto, now: ZonedDateTime): Hiker {
+            calls += "factory.create"
+            return delegate.create(hikerInfo, now)
+        }
+    }, object : RegistrationTransaction {
+        override fun <T> atomic(operation: () -> T): T = synchronized(hikers) {
+            val oldHikers = hikers.records.toMap()
+            val oldInvitations = invitations.records.toMap()
+            try {
+                val result = operation()
+                check(!failAtCommit) { "Injected commit failure" }
+                calls += "commit"
+                result
+            } catch (failure: Throwable) {
+                hikers.records.clear(); hikers.records.putAll(oldHikers)
+                invitations.records.clear(); invitations.records.putAll(oldInvitations)
+                calls += "rollback"
+                throw failure
             }
         }
     }))
@@ -123,14 +160,15 @@ class HikerContractFixture {
 
 private fun HikerRecord.toDomain() = Hiker(id, email, birth,
     PersonalInformation(personal.names, personal.phone, personal.homeAddress,
-        personal.emergencyContactName, personal.emergencyContactPhone, personal.skillLevel),
+        personal.emergencyContactName, personal.emergencyContactPhone, personal.skillLevel, birth),
     java.util.Base64.getEncoder().encodeToString(hash.toByteArray()),
-    requireNotNull(waiver).let { WaiverAcceptance(it.time, it.guardian, it.guardianTime) },
+    requireNotNull(waiver).let { WaiverAcceptance(it.time.atZone(it.zone), it.guardian, it.guardianTime?.atZone(it.zone), it.accepted, it.guardianAccepted) },
     membership, certification?.let { LeaderCertification(it, LocalDate.MIN, LocalDate.MAX) }, organizerLevel)
 
 private fun Hiker.toRecord() = HikerRecord(id, email, dateOfBirth,
     personalInformation.let { UpdateHikerPersonalInformationDto(it.names, it.phone, it.homeAddress,
         it.emergencyContactName, it.emergencyContactPhone, it.skillLevel) },
     java.util.Base64.getDecoder().decode(passwordHash).toList(),
-    waiverAcceptance.let { Waiver(it.acceptedAt, it.guardianName, it.guardianAcceptedAt) },
+    waiverAcceptance.let { Waiver(it.acceptedAt.toInstant(), it.guardianName, it.guardianAcceptedAt?.toInstant(),
+        it.acceptedAt.zone, it.waiverAccepted, it.guardianWaiverAccepted) },
     membershipStatus, certification?.certificateNumber, organizerLevel)
