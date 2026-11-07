@@ -38,7 +38,7 @@ This document presents the domain design and implementation approach for the Cai
 
 - Password hashing uses an injected service. Registration time comes from an injectable application clock. A person aged exactly 18 is an adult. A minor must provide a guardian name and guardian waiver acceptance in addition to their own waiver acceptance following the supplied registration scenarios.
 
-- We assume that creating the hiker and consuming the invitation form one atomic operation. If either change fails, neither is kept. Domain events are published after successful completion. The RegistrationRepository port requires an atomic commit with duplicate-email and invitation-reuse checks. Its synchronized in-memory implementation is in test sources; a transactional database adapter and reliable event delivery remain infrastructure work.
+- Creating the hiker and marking the invitation used happen within one RegistrationTransaction. If either save fails, both changes are rolled back. Domain events are emitted only after successful completion. This behavior is verified using an in-memory test stub.
 
 - Personal information updates identify the target from the trusted authenticated actor. Expired or suspended membership does not prevent the update. The notes in the diagrams describe processing and state changes; they are not additional method calls. Method and event names were chosen for this design.
 
