@@ -21,14 +21,14 @@ This document presents the domain design and implementation approach for the Cai
 
 ## 2. Team and Roles
 
-| **Member** | **Tasks** |
-|---|---|
-| Lina El Yacoubi | **Section 5 + Code:** Register Hiker; Update Personal Information<br><br>**Section 1:** Executive Summary<br>**Section 2:** Team Roles<br><br>**Section 4:** HikerandOrganizerManagement |
-| Sonja Jovic | **Section 5 + Code:** Update Membership Status; Record Leader Certification; Browse Hikes<br><br>**Section 4:** TrailCatalog, Reporting, WeatherForecasting |
+| **Member**                 | **Tasks** |
+|----------------------------|---|
+| Lina El Yacoubi            | **Section 5 + Code:** Register Hiker; Update Personal Information<br><br>**Section 1:** Executive Summary<br>**Section 2:** Team Roles<br><br>**Section 4:** HikerandOrganizerManagement |
+| Sonja Jovic                | **Section 5 + Code:** Update Membership Status; Record Leader Certification; Browse Hikes<br><br>**Section 4:** TrailCatalog, Reporting, WeatherForecasting |
 | Ipinoluwa Hezekiah Shobayo | **Section 5 + Code:** Create Hike; Close Hike; Cancel Hike<br><br>**Section 4:** SignUpandWaitlistManagement, NotificationsandReminders, HikeManagement |
-| Person 4 (name to confirm) | **Section 5 + Code:** Sign Up for Hike; Cancel Sign-Up<br><br>**Section 4:** HikeDiscoveryandMatching, AuthenticationandAuthorization |
-| Joshua Fong Suk Koon | **Section 5 + Code:** Send Hike Reminder<br><br>**Section 6 + 7:** AI Declaration + References<br>**Bonus:** Continuous Integration<br>Ensure all contracts pass together using ./gradlew test |
-| Everyone | **Section 3:** Assumptions |
+| Alae Kabir                 | **Section 5 + Code:** Sign Up for Hike; Cancel Sign-Up<br><br>**Section 4:** HikeDiscoveryandMatching, AuthenticationandAuthorization |
+| Joshua Fong Suk Koon       | **Section 5 + Code:** Send Hike Reminder<br><br>**Section 6 + 7:** AI Declaration + References<br>**Bonus:** Continuous Integration<br>Ensure all contracts pass together using ./gradlew test |
+| Everyone                   | **Section 3:** Assumptions |
 
 ## 3. Assumptions and Design Choices
 
@@ -121,6 +121,74 @@ classDiagram
 
 ### 4.4 Hike Discovery and Matching
 
+```mermaid
+classDiagram
+    class HikeDiscoveryFacade {
+        -HikeListingRepository listings
+        -EligibilityPolicy eligibilityPolicy
+        -Clock clock
+        +browse(criteria: HikeSearchCriteria, hikerSkill: SkillLevel) List~BrowsedHike~
+    }
+
+    class HikeListingRepository {
+        <<interface>>
+        +findAll() List~HikeListing~
+    }
+
+    class HikeListing {
+        +UUID hikeId
+        +String title
+        +String description
+        +String trailName
+        +SkillLevel difficulty
+        +LocalDateTime startTime
+        +Int expectedDurationMinutes
+        +LocalDateTime registrationDeadline
+        +String startingPoint
+        +String organizerName
+        +Int capacity
+        +Int confirmedParticipants
+        +HikeListingStatus status
+        +isBrowsable(now: LocalDateTime) Boolean
+        +remainingSpots() Int
+    }
+
+    class HikeSearchCriteria {
+        +String trailName
+        +LocalDate startDate
+        +SkillLevel difficulty
+        +matches(listing: HikeListing) Boolean
+    }
+
+    class EligibilityPolicy {
+        +isEligible(hikerSkill: SkillLevel, difficulty: SkillLevel) Boolean
+    }
+
+    class BrowsedHike {
+        +HikeListing listing
+        +Boolean eligible
+    }
+
+    class HikeListingStatus {
+        <<enumeration>>
+    }
+
+    class SkillLevel {
+        <<enumeration>>
+    }
+
+    HikeDiscoveryFacade --> HikeListingRepository : uses
+    HikeDiscoveryFacade --> EligibilityPolicy : uses
+    HikeDiscoveryFacade --> HikeSearchCriteria : receives
+    HikeDiscoveryFacade --> BrowsedHike : returns
+    HikeListingRepository --> HikeListing : retrieves
+    HikeSearchCriteria --> HikeListing : matches
+    EligibilityPolicy --> SkillLevel : evaluates
+    HikeListing --> HikeListingStatus : has status
+    HikeListing --> SkillLevel : has difficulty
+    BrowsedHike --> HikeListing : contains
+```
+
 ### 4.5 Trail Catalog
 
 ![4.5 Trail Catalog](diagrams/4.5-trail-catalog-class-diagram.png)
@@ -156,6 +224,36 @@ classDiagram
 ```
 
 ### 4.8 Authentication and Authorization
+
+```mermaid
+classDiagram
+    class AuthenticatedActor {
+        <<data transfer object>>
+    }
+
+    class AuthenticatedHikerResolver {
+        <<interface>>
+        +resolve(actor: AuthenticatedActor) UUID?
+        +resolveValidHikerId(actor: AuthenticatedActor) UUID?
+    }
+
+    class HikerFacade {
+        -AuthenticatedHikerResolver hikerResolver
+        +skillLevelOf(actor: AuthenticatedActor) SkillLevel?
+        +updatePersonalInformation(actor: AuthenticatedActor, information: UpdateHikerPersonalInformationDto) Boolean
+    }
+
+    class Hiker {
+        +UUID id
+        +String email
+        +MembershipStatus membershipStatus
+        +SkillLevel skillLevel
+    }
+
+    HikerFacade --> AuthenticatedHikerResolver : uses
+    HikerFacade --> Hiker : retrieves through repository
+    AuthenticatedHikerResolver ..> AuthenticatedActor : resolves identity
+```
 
 ### 4.9 Weather Forecasting
 
@@ -232,7 +330,23 @@ After saving the updated hiker, the facade emits HikerPersonalInformationUpdated
 
 ### 5.6 Sign Up for Hike
 
+#### Level 1
+
+![5.6 Sign Up for Hike ? Level 1](diagrams/5.6-level1.png)
+
+#### Level 2
+
+![5.6 Sign Up for Hike ? Level 2](diagrams/5.6-level2.png)
+
 ### 5.7 Cancel Sign-Up
+
+#### Level 1
+
+![5.7 Cancel Sign Up ? Level 1](diagrams/5.7-level1.png)
+
+#### Level 2
+
+![5.7 Cancel Sign Up ? Level 2](diagrams/5.7-level2.png)
 
 ### 5.8 Create Hike
 
