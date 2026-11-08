@@ -5,6 +5,7 @@ import seg3102.hikingapp.application.dtos.queries.MembershipStatus
 import seg3102.hikingapp.application.dtos.queries.SkillLevel
 import seg3102.hikingapp.domain.shared.DomainEventEmitter
 import seg3102.hikingapp.application.dtos.queries.RegisterHikerDto
+import seg3102.hikingapp.domain.HikerandOrganizerManagement.Hiker
 import java.time.Clock
 import java.util.UUID
 
@@ -104,5 +105,14 @@ class HikerFacade(
     fun skillLevelOf(actor: AuthenticatedActor): SkillLevel? {
         val hikerId = hikerResolver.resolve(actor) ?: return null
         return hikers.findById(hikerId)?.skillLevel
+    }
+
+    /**
+     * Returns the hiker associated with a trusted actor.
+     * Returns null when the session is invalid or the actor has no hiker account.
+     */
+    fun hikerFor(actor: AuthenticatedActor): Hiker? {
+        val hikerId = hikerResolver.resolveValidHikerId(actor) ?: return null
+        return hikers.findById(hikerId)
     }
 }

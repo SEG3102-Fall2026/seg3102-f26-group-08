@@ -21,14 +21,14 @@ This document presents the domain design and implementation approach for the Cai
 
 ## 2. Team and Roles
 
-| **Member** | **Tasks** |
-|---|---|
-| Lina El Yacoubi | **Section 5 + Code:** Register Hiker; Update Personal Information<br><br>**Section 1:** Executive Summary<br>**Section 2:** Team Roles<br><br>**Section 4:** HikerandOrganizerManagement |
-| Sonja Jovic | **Section 5 + Code:** Update Membership Status; Record Leader Certification; Browse Hikes<br><br>**Section 4:** TrailCatalog, Reporting, WeatherForecasting |
+| **Member**                 | **Tasks** |
+|----------------------------|---|
+| Lina El Yacoubi            | **Section 5 + Code:** Register Hiker; Update Personal Information<br><br>**Section 1:** Executive Summary<br>**Section 2:** Team Roles<br><br>**Section 4:** HikerandOrganizerManagement |
+| Sonja Jovic                | **Section 5 + Code:** Update Membership Status; Record Leader Certification; Browse Hikes<br><br>**Section 4:** TrailCatalog, Reporting, WeatherForecasting |
 | Ipinoluwa Hezekiah Shobayo | **Section 5 + Code:** Create Hike; Close Hike; Cancel Hike<br><br>**Section 4:** SignUpandWaitlistManagement, NotificationsandReminders, HikeManagement |
-| Person 4 (name to confirm) | **Section 5 + Code:** Sign Up for Hike; Cancel Sign-Up<br><br>**Section 4:** HikeDiscoveryandMatching, AuthenticationandAuthorization |
-| Joshua Fong Suk Koon | **Section 5 + Code:** Send Hike Reminder<br><br>**Section 6 + 7:** AI Declaration + References<br>**Bonus:** Continuous Integration<br>Ensure all contracts pass together using ./gradlew test |
-| Everyone | **Section 3:** Assumptions |
+| Alae Kabir                 | **Section 5 + Code:** Sign Up for Hike; Cancel Sign-Up<br><br>**Section 4:** HikeDiscoveryandMatching, AuthenticationandAuthorization |
+| Joshua Fong Suk Koon       | **Section 5 + Code:** Send Hike Reminder<br><br>**Section 6 + 7:** AI Declaration + References<br>**Bonus:** Continuous Integration<br>Ensure all contracts pass together using ./gradlew test |
+| Everyone                   | **Section 3:** Assumptions |
 
 ## 3. Assumptions and Design Choices
 
@@ -189,6 +189,74 @@ classDiagram
 
 ### 4.4 Hike Discovery and Matching
 
+```mermaid
+classDiagram
+    class HikeDiscoveryFacade {
+        -HikeListingRepository listings
+        -EligibilityPolicy eligibilityPolicy
+        -Clock clock
+        +browse(criteria: HikeSearchCriteria, hikerSkill: SkillLevel) List~BrowsedHike~
+    }
+
+    class HikeListingRepository {
+        <<interface>>
+        +findAll() List~HikeListing~
+    }
+
+    class HikeListing {
+        +UUID hikeId
+        +String title
+        +String description
+        +String trailName
+        +SkillLevel difficulty
+        +LocalDateTime startTime
+        +Int expectedDurationMinutes
+        +LocalDateTime registrationDeadline
+        +String startingPoint
+        +String organizerName
+        +Int capacity
+        +Int confirmedParticipants
+        +HikeListingStatus status
+        +isBrowsable(now: LocalDateTime) Boolean
+        +remainingSpots() Int
+    }
+
+    class HikeSearchCriteria {
+        +String trailName
+        +LocalDate startDate
+        +SkillLevel difficulty
+        +matches(listing: HikeListing) Boolean
+    }
+
+    class EligibilityPolicy {
+        +isEligible(hikerSkill: SkillLevel, difficulty: SkillLevel) Boolean
+    }
+
+    class BrowsedHike {
+        +HikeListing listing
+        +Boolean eligible
+    }
+
+    class HikeListingStatus {
+        <<enumeration>>
+    }
+
+    class SkillLevel {
+        <<enumeration>>
+    }
+
+    HikeDiscoveryFacade --> HikeListingRepository : uses
+    HikeDiscoveryFacade --> EligibilityPolicy : uses
+    HikeDiscoveryFacade --> HikeSearchCriteria : receives
+    HikeDiscoveryFacade --> BrowsedHike : returns
+    HikeListingRepository --> HikeListing : retrieves
+    HikeSearchCriteria --> HikeListing : matches
+    EligibilityPolicy --> SkillLevel : evaluates
+    HikeListing --> HikeListingStatus : has status
+    HikeListing --> SkillLevel : has difficulty
+    BrowsedHike --> HikeListing : contains
+```
+
 ### 4.5 Trail Catalog
 
 ```mermaid
@@ -318,6 +386,51 @@ classDiagram
 ```
 
 ### 4.8 Authentication and Authorization
+
+```mermaid
+classDiagram
+    class AuthenticatedActor {
+        <<data transfer object>>
+        +String subject
+    }
+
+    class AuthenticatedHikerResolver {
+        <<interface>>
+        +resolve(actor: AuthenticatedActor) UUID?
+        +resolveValidHikerId(actor: AuthenticatedActor) UUID?
+    }
+
+    class HikerRepository {
+        <<interface>>
+        +findById(id: UUID) Hiker?
+        +findByEmail(email: String) Hiker?
+        +existsByEmail(email: String) Boolean
+        +save(hiker: Hiker)
+    }
+
+    class HikerFacade {
+        -HikerRepository hikers
+        -AuthenticatedHikerResolver hikerResolver
+        +skillLevelOf(actor: AuthenticatedActor) SkillLevel?
+        +hikerFor(actor: AuthenticatedActor) Hiker?
+        +updatePersonalInformation(actor: AuthenticatedActor, information: UpdateHikerPersonalInformationDto) Boolean
+    }
+
+    class Hiker {
+        +UUID id
+        +String email
+        +MembershipStatus membershipStatus
+        +SkillLevel skillLevel
+        +isActiveMember() Boolean
+        +isOrganizer() Boolean
+    }
+
+    HikerFacade --> AuthenticatedHikerResolver : uses
+    HikerFacade --> HikerRepository : uses
+    HikerRepository --> Hiker : retrieves
+    AuthenticatedHikerResolver ..> AuthenticatedActor : resolves identity
+    HikerFacade ..> AuthenticatedActor : receives
+```
 
 ### 4.9 Weather Forecasting
 
@@ -647,100 +760,21 @@ sequenceDiagram
 
 #### Level 1
 
-```mermaid
-sequenceDiagram
-    actor Hiker
-    participant CARHMS as CAR-HMS
-    Hiker->>CARHMS: Request to sign up for a hike
-    CARHMS-->>Hiker: Display sign-up result
-    alt Sign-up successful
-        CARHMS-->>Hiker: Display confirmation
-    else Sign-up unsuccessful
-        CARHMS-->>Hiker: Display reason for rejection
-    end
-```
+![5.6 Sign Up for Hike ? Level 1](diagrams/5.6-level1.png)
 
 #### Level 2
 
-```mermaid
-sequenceDiagram
-    participant App as SignUpForHikeApplication
-    participant Hike as HikeManagement
-    participant SignUp as SignUpandWaitlistManagement
-    participant Hiker as HikerandOrganizerManagement
-    App->>Hiker: Check membership and skill eligibility
-    Hiker-->>App: Return eligibility result
-    alt Eligibility fails
-        App-->>App: Return unsuccessful result
-    else Eligibility succeeds
-        App->>Hike: Retrieve hike details
-        Hike-->>App: Return hike details
-        App->>SignUp: Check deadline and duplicate registration
-        SignUp-->>App: Return validation result
-        alt Validation fails
-            App-->>App: Return unsuccessful result
-        else Validation succeeds
-            App->>SignUp: Check hike capacity
-            SignUp-->>App: Return capacity status
-            alt Available place
-                App->>SignUp: Create confirmed sign-up
-                SignUp-->>App: Return sign-up ID
-            else Hike is full
-                App->>SignUp: Add hiker to waitlist
-                SignUp-->>App: Return waitlist ID
-            end
-        end
-    end
-```
+![5.6 Sign Up for Hike ? Level 2](diagrams/5.6-level2.png)
 
 ### 5.7 Cancel Sign-Up
 
 #### Level 1
 
-```mermaid
-sequenceDiagram
-    actor Hiker
-    participant CARHMS as CAR-HMS
-    Hiker->>CARHMS: Request to cancel sign-up
-    CARHMS-->>Hiker: Display cancellation result
-    alt Cancellation successful
-        CARHMS-->>Hiker: Display cancellation confirmation
-    else Cancellation unsuccessful
-        CARHMS-->>Hiker: Display reason for rejection
-    end
-```
+![5.7 Cancel Sign Up ? Level 1](diagrams/5.7-level1.png)
 
 #### Level 2
 
-```mermaid
-sequenceDiagram
-    participant App as CancelSignUpApplication
-    participant SignUp as SignUpandWaitlistManagement
-    participant Hike as HikeManagement
-    Note over App: signUpId: UUID<br/>AuthenticatedActor
-    App->>SignUp: Validate cancellation request
-    SignUp-->>App: Return validation result
-    alt Validation fails
-        App-->>App: Return false
-    else Validation succeeds
-        App->>SignUp: Cancel sign-up
-        SignUp-->>App: Return cancellation result
-        alt Confirmed sign-up cancelled
-            App->>SignUp: Check waitlist
-            SignUp-->>App: Return waitlist status
-            alt Waitlisted participant exists
-                App->>SignUp: Promote first waitlisted hiker
-                SignUp-->>App: Return promotion result
-            else No waitlisted participant
-                App->>Hike: Update hike status if appropriate
-                Hike-->>App: Return updated status
-            end
-        else Waitlisted sign-up cancelled
-            App-->>App: Complete cancellation
-        end
-    end
-    App-->>App: Return true or false
-```
+![5.7 Cancel Sign Up ? Level 2](diagrams/5.7-level2.png)
 
 ### 5.8 Create Hike
 
