@@ -8,7 +8,7 @@ Deliverable 2
 Joshua Fong Suk Koon - 300326710
 Alae Kabir - 300357880
 Sonja Jovic- 300360198 (sonja-jovic)
-Ipinolywa Hezekiah Shobayo - 300381875
+Ipinoluwa Hezekiah Shobayo - 300381875
 Lina EL Yacoubi - 300350357 (LinaElYacoubi)
 
 Submitted to: Boqi Chen
@@ -25,7 +25,7 @@ This document presents the domain design and implementation approach for the Cai
 |---|---|
 | Lina El Yacoubi | **Section 5 + Code:** Register Hiker; Update Personal Information<br><br>**Section 1:** Executive Summary<br>**Section 2:** Team Roles<br><br>**Section 4:** HikerandOrganizerManagement |
 | Sonja Jovic | **Section 5 + Code:** Update Membership Status; Record Leader Certification; Browse Hikes<br><br>**Section 4:** TrailCatalog, Reporting, WeatherForecasting |
-| Person 3 (name to confirm) | **Section 5 + Code:** Create Hike; Close Hike; Cancel Hike<br><br>**Section 4:** SignUpandWaitlistManagement, NotificationsandReminders, HikeManagement |
+| Ipinoluwa Hezekiah Shobayo | **Section 5 + Code:** Create Hike; Close Hike; Cancel Hike<br><br>**Section 4:** SignUpandWaitlistManagement, NotificationsandReminders, HikeManagement |
 | Person 4 (name to confirm) | **Section 5 + Code:** Sign Up for Hike; Cancel Sign-Up<br><br>**Section 4:** HikeDiscoveryandMatching, AuthenticationandAuthorization |
 | Joshua Fong Suk Koon | **Section 5 + Code:** Send Hike Reminder<br><br>**Section 6 + 7:** AI Declaration + References<br>**Bonus:** Continuous Integration<br>Ensure all contracts pass together using ./gradlew test |
 | Everyone | **Section 3:** Assumptions |
@@ -58,7 +58,66 @@ This document presents the domain design and implementation approach for the Cai
 
 ### 4.2 Hike Management
 
+```mermaid
+classDiagram
+    class Hike {
+        <<entity aggregate root>>
+        +UUID id
+        +String title
+        +String description
+        +UUID trailId
+        +UUID organizerId
+        +ZonedDateTime startTime
+        +ZonedDateTime registrationDeadline
+        +Int expectedDurationMinutes
+        +Int capacity
+        +HikeStatus status
+        +close()
+        +cancel(reason)
+    }
+    class HikeLifecycleRecord {
+        <<valueObject>>
+        +HikeLifecycleAction action
+        +String performer
+        +String reason
+        +ZonedDateTime occurredAt
+    }
+    class Trail {
+        <<entity aggregate root>>
+        +UUID id
+    }
+    class Hiker {
+        <<entity aggregate root>>
+        +UUID id
+    }
+    Hike "1" *-- "0..*" HikeLifecycleRecord
+    Hike "0..*" --> "1" Trail : trailId
+    Hike "0..*" --> "1" Hiker : organizerId
+```
+
 ### 4.3 Sign-Up and Waitlist Management
+
+```mermaid
+classDiagram
+    class SignUp {
+        <<entity aggregate root>>
+        +UUID id
+        +UUID hikeId
+        +UUID hikerId
+        +SignUpStatus status
+        +cancel()
+    }
+    class WaitlistPosition {
+        <<valueObject>>
+        +Int position
+    }
+    class Hike {
+        <<entity aggregate root>>
+        +UUID id
+    }
+    SignUp "1" *-- "0..1" WaitlistPosition
+    SignUp "0..*" --> "1" Hike : hikeId
+```
 
 ### 4.4 Hike Discovery and Matching
 
@@ -71,6 +130,30 @@ This document presents the domain design and implementation approach for the Cai
 ![4.6 Reporting](diagrams/4.6-reporting-class-diagram.png)
 
 ### 4.7 Notifications and Reminders
+
+```mermaid
+classDiagram
+    class HikeReminder {
+        <<entity>>
+        +UUID id
+        +UUID hikeId
+        +UUID hikerId
+        +ZonedDateTime attemptedAt
+        +ReminderDeliveryStatus status
+    }
+    class CancellationNotice {
+        <<valueObject>>
+        +UUID hikeId
+        +String reason
+    }
+    class EmailService {
+        <<service>>
+        +sendReminder()
+        +sendCancellationNotice()
+    }
+    HikeReminder "0..*" --> "1" EmailService
+    CancellationNotice "1" --> "1" EmailService
+```
 
 ### 4.8 Authentication and Authorization
 
@@ -153,14 +236,93 @@ After saving the updated hiker, the facade emits HikerPersonalInformationUpdated
 
 ### 5.8 Create Hike
 
+#### Level 1
+
+```mermaid
+sequenceDiagram
+    actor Organizer
+    participant App as CreateHikeApplication
+    participant Facade as HikeFacade
+    participant Repo as HikeRepository
+    Organizer->>App: createHike(actor, dto)
+    App->>Facade: create(actor, dto)
+    Facade->>Facade: validate organizer, trail, dates and capacity
+    Facade->>Repo: save(hike)
+    Facade-->>App: hikeId
+    App-->>Organizer: hikeId
+```
+
+#### Level 2
+
+```mermaid
+sequenceDiagram
+    participant App as CreateHikeApplication
+    participant Facade as HikeFacade
+    participant Organizer as OrganizerResolver
+    participant Hiker as HikerLookup
+    participant Trail as TrailHikePolicy
+    participant Factory as HikeFactory
+    participant Repo as HikeRepository
+    participant Events as DomainEventEmitter
+    App->>Facade: create(actor, dto)
+    Facade->>Organizer: resolve(actor)
+    Organizer-->>Facade: organizerId
+    Facade->>Hiker: findById(organizerId)
+    Hiker-->>Facade: certified organizer
+    Facade->>Trail: allowsHike(trailId, startDate)
+    Trail-->>Facade: allowed
+    Facade->>Factory: create(dto, organizerId, timestamps)
+    Factory-->>Facade: Hike
+    Facade->>Repo: save(hike)
+    Facade->>Events: emit(HikeCreated)
+```
+
 ### 5.9 Close Hike
 
+```mermaid
+sequenceDiagram
+    participant Scheduler
+    participant App as CloseHikeApplication
+    participant Facade as HikeFacade
+    participant Repo as HikeRepository
+    participant Events as DomainEventEmitter
+    Scheduler->>App: closeHike(dto)
+    App->>Facade: close(hikeId)
+    Facade->>Repo: findById(hikeId)
+    Repo-->>Facade: Hike
+    Facade->>Facade: close(now, "System")
+    Facade->>Repo: save(hike)
+    Facade->>Events: emit(HikeClosed)
+    Facade-->>App: true
+```
+
 ### 5.10 Cancel Hike
+
+```mermaid
+sequenceDiagram
+    actor Organizer
+    participant App as CancelHikeApplication
+    participant Facade as HikeFacade
+    participant Repo as HikeRepository
+    participant Notifications as HikeNotificationService
+    participant Events as DomainEventEmitter
+    Organizer->>App: cancelHike(actor, dto)
+    App->>Facade: cancel(actor, hikeId, reason)
+    Facade->>Repo: findById(hikeId)
+    Repo-->>Facade: Hike
+    Facade->>Facade: authorize and cancel(reason)
+    Facade->>Repo: save(hike)
+    Facade->>Notifications: notifyCancellation(hike)
+    Facade->>Events: emit(HikeCancelled)
+    Facade-->>App: true
+```
 
 ### 5.11 Send Hike Reminder
 
 ## 6. AI Assistance Declaration
 
 Lina : I used OpenAI Codex to help write the Kotlin code for Register Hiker and Update Personal Information. I asked it to follow our existing contracts, reuse the shared Hiker model and update the Cucumber steps and test stubs. I also asked it to add checks that the results match the contracts, such as creating a hiker after valid registration and keeping protected information unchanged during a profile update. I verified the code by running hikerContracts in my terminal: all 23 scenarios passed
+
+Ipinoluwa Hezekiah Shobayo: I used the Copilot GPT 5.6 to help generate and organize the Kotlin implementation for the Hike Management domain. I asked it to follow the existing project structure and contracts, and to implement the Hike aggregate, lifecycle records, repositories, factory, facade, domain events, and application services for Create Hike, Close Hike, and Cancel Hike. I reviewed the generated code, corrected compilation issues, and verified the implementation with `./gradlew compileKotlin test --tests 'seg3102.hikingapp.domain.HikeManagement.HikeTest'`, which completed successfully. The full Cucumber suite still requires the remaining step definitions for the Create Hike, Close Hike, and Cancel Hike contracts.
 
 ## 7. References
