@@ -12,7 +12,7 @@ data class HikeLifecycleRecord(
     val occurredAt: ZonedDateTime
 )
 
-enum class HikeLifecycleAction { CREATED, CLOSED, CANCELLED }
+enum class HikeLifecycleAction { CREATED, CLOSED, CANCELLED, MARKED_FULL, REOPENED }
 
 class Hike(
     val id: UUID,
@@ -54,6 +54,30 @@ class Hike(
         if (reason.isBlank() || status == HikeStatus.CANCELLED || now.isAfter(startTime)) return false
         status = HikeStatus.CANCELLED
         records += HikeLifecycleRecord(HikeLifecycleAction.CANCELLED, performer, reason, now)
+        return true
+    }
+
+    fun markFull(now: ZonedDateTime, performer: String): Boolean {
+        if (status != HikeStatus.OPEN) return false
+
+        status = HikeStatus.FULL
+        records += HikeLifecycleRecord(
+            HikeLifecycleAction.MARKED_FULL,
+            performer,
+            occurredAt = now
+        )
+        return true
+    }
+
+    fun reopen(now: ZonedDateTime, performer: String): Boolean {
+        if (status != HikeStatus.FULL) return false
+
+        status = HikeStatus.OPEN
+        records += HikeLifecycleRecord(
+            HikeLifecycleAction.REOPENED,
+            performer,
+            occurredAt = now
+        )
         return true
     }
 }
