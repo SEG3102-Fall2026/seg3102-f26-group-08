@@ -54,7 +54,75 @@ This document presents the domain design and implementation approach for the Cai
 
 ### 4.1. HikerandOrganizerManagement
 
-![4.1. HikerandOrganizerManagement](diagrams/hiker-domain.png)
+```mermaid
+classDiagram
+    class MembershipStatus {
+        <<enumeration>>
+        ACTIVE
+        EXPIRED
+        SUSPENDED
+    }
+
+    class SkillLevel {
+        <<enumeration>>
+        BEGINNER
+        INTERMEDIATE
+        ADVANCED
+        EXPERT
+    }
+
+    class Hiker {
+        <<entity>>
+        +UUID id
+        +String email
+        +String passwordHash
+        +MembershipStatus membershipStatus
+        +SkillLevel organizerLevel [0..1]
+        +updatePersonalInformation(hikerInfo)
+        +updateMembershipStatus(status)
+        +recordLeaderCertification(certification, level)
+    }
+
+    class Invitation {
+        <<entity>>
+        +String code
+        +Boolean used
+        +markUsed()
+    }
+
+    class PersonalInformation {
+        <<valueObject>>
+        +String names
+        +String phone
+        +String homeAddress
+        +LocalDate dateOfBirth
+        +String emergencyContactName
+        +String emergencyContactPhone
+        +SkillLevel skillLevel
+    }
+
+    class WaiverAcceptance {
+        <<valueObject>>
+        +Boolean waiverAccepted
+        +ZonedDateTime acceptedAt
+        +String guardianName
+        +Boolean guardianWaiverAccepted
+        +ZonedDateTime guardianAcceptedAt
+    }
+
+    class LeaderCertification {
+        <<valueObject>>
+        +String certificateNumber
+        +LocalDate issueDate
+        +LocalDate expiryDate
+    }
+
+    Hiker "1" *-- "1" PersonalInformation : personalInformation
+    Hiker "1" *-- "1" WaiverAcceptance : waiver
+    Hiker "1" *-- "0..1" LeaderCertification : certification
+    Hiker --> MembershipStatus
+    Hiker --> SkillLevel
+```
 
 ### 4.2 Hike Management
 
@@ -191,11 +259,83 @@ classDiagram
 
 ### 4.5 Trail Catalog
 
-![4.5 Trail Catalog](diagrams/4.5-trail-catalog-class-diagram.png)
+```mermaid
+classDiagram
+    class Trail {
+        <<entity>>
+        +UUID id
+        +String name
+        +Boolean hikingPermitted
+        +SkillLevel difficulty
+        +OpenSeason openSeason
+        +startingPoint() : RoutePoint
+        +allowsHike(LocalDate date) : Boolean
+    }
+
+    class Route {
+        <<valueObject>>
+        +List~RoutePoint~ points
+    }
+
+    class RoutePoint {
+        <<valueObject>>
+        +Double latitude
+        +Double longitude
+    }
+
+    class OpenSeason {
+        <<enumeration>>
+        YEAR_ROUND
+        SUMMER_ONLY
+        WINTER_ONLY
+        +isOpenOn(LocalDate date) : Boolean
+    }
+
+    Trail "1" *-- "1" Route
+    Trail "1" *-- "1" OpenSeason
+    Route "1" *-- "1..*" RoutePoint
+    note for Trail "Aggregate root of the Trail aggregate. Difficulty uses the four-level SkillLevel scale (D1 assumption 7)."
+```
 
 ### 4.6 Reporting
 
-![4.6 Reporting](diagrams/4.6-reporting-class-diagram.png)
+```mermaid
+classDiagram
+    class TrailUsageReportService {
+        <<domainService>>
+        +generate(UUID trailId, ReportingPeriod period) : TrailUsageReport
+    }
+    class TrailUsageDataSource {
+        <<interface>>
+        +hikesOnTrail(UUID trailId, ReportingPeriod period) : List~HikeUsage~
+    }
+    class TrailUsageReport {
+        <<valueObject>>
+        +UUID trailId
+        +ReportingPeriod period
+        +Int totalHikes
+        +Int cancelledHikes
+        +Int confirmedParticipants
+    }
+    class ReportingPeriod {
+        <<valueObject>>
+        +LocalDate startDate
+        +LocalDate endDate
+        +contains(LocalDate date) : Boolean
+    }
+    class HikeUsage {
+        <<valueObject>>
+        +UUID hikeId
+        +Boolean cancelled
+        +Int confirmedParticipants
+    }
+    TrailUsageReportService --> TrailUsageDataSource : reads
+    TrailUsageReportService --> TrailUsageReport : creates
+    TrailUsageDataSource --> HikeUsage : returns
+    TrailUsageReport "1" *-- "1" ReportingPeriod
+    note for TrailUsageReport "trailId is an id reference to Trail (Trail Catalog). No aggregate: the report is never stored."
+    note for HikeUsage "hikeId is an id reference to Hike (Hike Management)."
+```
 
 ### 4.7 Notifications and Reminders
 
@@ -214,13 +354,35 @@ classDiagram
         +UUID hikeId
         +String reason
     }
+
+    class NotificationFacade {
+        <<facade>>
+        +sendReminder(hikeId)
+        +sendCancellationNotice(hikeId, reason)
+    }
+
+    class HikeLookup {
+        <<repository/service>>
+        +findById(hikeId) Hike
+        +confirmedHikers(hikeId) List~UUID~
+    }
+
+    class HikeNotificationService {
+        <<domain service port>>
+        +notifyCancellation(hike)
+    }
+
     class EmailService {
-        <<service>>
+        <<external service>>
         +sendReminder()
         +sendCancellationNotice()
     }
-    HikeReminder "0..*" --> "1" EmailService
-    CancellationNotice "1" --> "1" EmailService
+
+    NotificationFacade --> HikeLookup : retrieves hike and recipients
+    NotificationFacade --> HikeNotificationService : coordinates notification
+    HikeNotificationService --> EmailService : sends email
+    NotificationFacade --> HikeReminder : records attempts
+    NotificationFacade --> CancellationNotice : creates notice
 ```
 
 ### 4.8 Authentication and Authorization
@@ -272,7 +434,45 @@ classDiagram
 
 ### 4.9 Weather Forecasting
 
-![4.9 Weather Forecasting](diagrams/4.9-weather-forecasting-class-diagram.png)
+```mermaid
+classDiagram
+    class WeatherForecast {
+        <<valueObject>>
+        +LocalDate date
+        +ForecastLocation location
+        +PrecipitationType precipitation
+        +warning() : WeatherWarning
+    }
+    class ForecastLocation {
+        <<valueObject>>
+        +Double latitude
+        +Double longitude
+    }
+    class PrecipitationType {
+        <<enumeration>>
+        NONE
+        RAIN
+        SNOW
+    }
+    class WeatherWarning {
+        <<valueObject>>
+        +PrecipitationType type
+        +String message
+    }
+    class WeatherForecastingFacade {
+        <<facade>>
+        +warningFor(ForecastLocation location, LocalDate date) : WeatherWarning
+    }
+    class WeatherService {
+        <<interface>>
+        +forecastFor(ForecastLocation location, LocalDate date) : WeatherForecast
+    }
+    WeatherForecast "1" *-- "1" ForecastLocation
+    WeatherForecast "1" --> "1" PrecipitationType
+    WeatherForecastingFacade --> WeatherService : uses
+    WeatherForecastingFacade --> WeatherWarning : creates
+    note for WeatherForecastingFacade "Returns null when the forecast is unavailable or shows no rain or snow. The failure is logged."
+```
 
 ## 5. Use Case Realizations (Sequence Diagrams)
 
@@ -281,67 +481,280 @@ classDiagram
 #### Level 1
 The visitor submits RegisterHikerDto to RegisterHikerApplication. The application delegates registration to HikerFacade. Successful registration returns the new hiker’s UUID. An invalid invitation, duplicate email or invalid registration information results in null, following the supplied contract scenarios.
 
-![5.1 Register Hiker ? Level 1](diagrams/register-hiker-level1.png)
+```mermaid
+sequenceDiagram
+    actor Visitor
+    participant App as RegisterHikerApplication
+    participant Facade as HikerFacade
+    Visitor->>App: registerHiker(hikerInfo)
+    App->>Facade: registerHiker(hikerInfo)
+    alt registration valid and saved
+        Facade-->>App: hikerId
+        App-->>Visitor: hikerId
+    else invalid invitation, duplicate email, or invalid input
+        Facade-->>App: null
+        App-->>Visitor: null
+    end
+```
 
 #### Level 2: validation
 HikerFacade retrieves the invitation using InvitationRepository and checks email uniqueness using HikerRepository. RegistrationValidationService checks the invitation, required fields, age and waiver requirements. If validation fails, the command returns null without saving a hiker.
 
-![5.1 Register Hiker ? Level 2: validation](diagrams/register-hiker-level2-validation.png)
+```mermaid
+sequenceDiagram
+    participant Facade as HikerFacade
+    participant Invitations as InvitationRepository
+    participant Hikers as HikerRepository
+    participant Validation as RegistrationValidationService
+    Facade->>Invitations: findByCode(invitationCode)
+    Invitations-->>Facade: invitation or null
+    Facade->>Hikers: existsByEmail(email)
+    Hikers-->>Facade: emailExists
+    Facade->>Validation: validate(hikerInfo, invitation, emailExists, today)
+    Note right of Validation: Check unused invitation, unique email and mandatory fields.<br/>Check waiver and guardian consent when age is under 18.
+    Validation-->>Facade: valid or invalid
+    alt invalid
+        Facade-->>Facade: Result is null
+        Note over Facade: No hiker is saved, no invitation is consumed and no change event is emitted.
+    else valid
+        Facade-->>Facade: Continue phases B and C, then return hikerId
+    end
+```
 
 #### Level 2: hiker creation
 This phase runs only after validation succeeds. Registration then continues with invitation consumption in Phase C. Creating the hiker and consuming the invitation must succeed together; otherwise, neither change is kept. Success is returned and domain events are published only after both changes complete.
 
-![5.1 Register Hiker ? Level 2: hiker creation](diagrams/register-hiker-level2-creation.png)
+```mermaid
+sequenceDiagram
+    participant Facade as HikerFacade
+    participant Factory as HikerFactory
+    participant Repo as HikerRepository
+    Facade->>Factory: create(hikerInfo, clock.now())
+    Note over Factory: Obtain a fresh UUID and hash the password using an injected password-hashing service.
+    Factory-->>Facade: hiker
+    Note over Factory: Personal info comes from DTO fields. Waiver records acceptance time and guardian details when applicable.
+    Facade->>Repo: save(hiker)
+    Repo-->>Facade: saved
+```
 
 #### Level 2: invitation consumption and domain events
 HikerRegistered covers creation, initial ACTIVE membership and recorded waiver acceptance. InvitationUsed identifies the consumed code and the registered hiker. 
 
-![5.1 Register Hiker ? Level 2: invitation consumption and domain events](diagrams/register-hiker-level2-events.png)
+```mermaid
+sequenceDiagram
+    participant Facade as HikerFacade
+    participant Invitation as Invitation
+    participant Repo as InvitationRepository
+    participant Events as DomainEventEmitter
+    Facade->>Invitation: markUsed()
+    Note right of Invitation: Set used to true
+    Facade->>Repo: save(invitation)
+    Note over Facade: Complete atomic save of hiker and invitation. Roll back both on failure.
+    Facade->>Events: emit(HikerRegistered)
+    Note right of Events: Records hiker creation, ACTIVE membership and waiver acceptance.
+    Facade->>Events: emit(InvitationUsed)
+    Note right of Events: Payload identifies invitation code and new hiker ID.
+    Note over Facade: Publish only after both saves succeed.
+    Facade-->>Facade: return hiker.id
+    Note over Facade: Return hiker.id to RegisterHikerApplication
+```
 
 ### 5.2 Update Hiker Personal Information
 
 #### Level 1
 The application receives the trusted authenticated actor and the update DTO. HikerFacade coordinates changes to that actor’s own profile. A successful update returns true. An invalid session or an actor without a hiker account returns false.
 
-![5.2 Update Hiker Personal Information ? Level 1](diagrams/update-personal-information-level1.png)
+```mermaid
+sequenceDiagram
+    actor Hiker
+    participant App as UpdateHikerApplication
+    participant Facade as HikerFacade
+    Hiker->>App: updatePersonalInformation(actor, hikerInfo)
+    App->>Facade: updatePersonalInformation(actor, hikerInfo)
+    alt valid authenticated hiker and existing profile
+        Facade-->>App: true
+        App-->>Hiker: true
+    else invalid session or hiker not found
+        Facade-->>App: false
+        App-->>Hiker: false
+    end
+```
 
 #### Level 2
 AuthenticatedHikerResolver resolves the hiker identifier from the trusted actor and checks session validity. HikerFacade retrieves the Hiker through HikerRepository and delegates the profile change to the Hiker.
 The editable fields are names, phone, home address, emergency contact information and skill level. Email, date of birth, membership, certification, organizer level, password and recorded waiver acceptance remain unchanged. Existing sign-ups are also unchanged.
 After saving the updated hiker, the facade emits HikerPersonalInformationUpdated and returns true. 
 
-![5.2 Update Hiker Personal Information ? Level 2](diagrams/update-personal-information-level2.png)
+```mermaid
+sequenceDiagram
+    participant Facade as HikerFacade
+    participant Resolver as AuthenticatedHikerResolver
+    participant Repo as HikerRepository
+    participant Hiker as Hiker
+    participant Events as DomainEventEmitter
+    Facade->>Resolver: resolveValidHikerId(actor)
+    Resolver-->>Facade: hikerId or null
+    alt valid authenticated hiker
+        Facade->>Repo: findById(hikerId)
+        Repo-->>Facade: hiker or null
+        alt hiker exists
+            Facade->>Hiker: updatePersonalInformation(hikerInfo)
+            Note right of Hiker: Replace names, phone, address, emergency contact and skill level.<br/>Preserve email, birth date, membership, certification, organizer level, password and waiver.<br/>EXPIRED or SUSPENDED membership does not block this operation.
+            Facade->>Repo: save(hiker)
+            Facade->>Events: emit(HikerPersonalInformationUpdated)
+            Note right of Events: Identifies hiker and changed profile fields.
+            Facade-->>Facade: return true
+        else hiker not found
+            Facade-->>Facade: return false
+        end
+    else invalid session
+        Facade-->>Facade: return false
+    end
+```
 
 ### 5.3 Update Hiker Membership Status
 #### Level 1
 
-![5.3 Update Hiker Membership Status ? Level 1](diagrams/5.3-level1.png)
+```mermaid
+sequenceDiagram
+    actor Administrator
+    participant App as UpdateHikerApplication
+    participant Facade as HikerFacade
+    Administrator->>App: updateMembershipStatus(actor, dto)
+    App->>Facade: updateMembershipStatus(actor, hikerId, status)
+    Facade-->>App: Boolean
+    App-->>Administrator: Boolean
+```
 
 #### Level 2
 
-![5.3 Update Hiker Membership Status ? Level 2](diagrams/5.3-level2.png)
+```mermaid
+sequenceDiagram
+    participant App as UpdateHikerApplication
+    participant Facade as HikerFacade
+    participant Auth as AdministratorAuthority
+    participant Repo as HikerRepository
+    participant Hiker as Hiker
+    participant Events as DomainEventEmitter
+    App->>Facade: updateMembershipStatus(actor, hikerId, newStatus)
+    Facade->>Auth: isAdministrator(actor)
+    Auth-->>Facade: Boolean
+    alt not administrator or invalid session
+        Facade-->>App: false
+    else administrator
+        Facade->>Repo: findById(hikerId)
+        Repo-->>Facade: hiker or null
+        alt hiker found
+            Facade->>Hiker: changeMembershipStatus(newStatus)
+            Hiker-->>Facade: previousStatus
+            Facade->>Repo: save(hiker)
+            Facade->>Events: emit(HikerMembershipStatusUpdated)
+            Note over Hiker: Existing sign-ups are another aggregate and are not touched.
+            Facade-->>App: true
+        else target not found
+            Facade-->>App: false
+        end
+    end
+```
 
 ### 5.4 Record Leader Certification  
 
 #### Level 1
 
-![5.4 Record Leader Certification ? Level 1](diagrams/5.4-level1.png)
+```mermaid
+sequenceDiagram
+    actor Administrator
+    participant App as UpdateHikerApplication
+    participant Certification as LeaderCertification
+    participant Facade as HikerFacade
+    Administrator->>App: updateHikerCertification(actor, dto)
+    App->>Certification: create(certificateNumber, issueDate, expiryDate)
+    Certification-->>App: LeaderCertification
+    App->>Facade: recordLeaderCertification(actor, hikerId, certification, level)
+    Facade-->>App: Boolean
+    App-->>Administrator: Boolean
+```
 
 #### Level 2
 
-![5.4 Record Leader Certification ? Level 2](diagrams/5.4-level2.png)
+```mermaid
+sequenceDiagram
+    participant App as UpdateHikerApplication
+    participant Facade as HikerFacade
+    participant Auth as AdministratorAuthority
+    participant Certification as LeaderCertification
+    participant Repo as HikerRepository
+    participant Hiker as Hiker
+    participant Events as DomainEventEmitter
+    App->>Facade: recordLeaderCertification(actor, hikerId, certification, level)
+    Facade->>Auth: isAdministrator(actor)
+    Auth-->>Facade: Boolean
+    Facade->>Certification: isWellFormed()
+    Certification-->>Facade: Boolean
+    alt authorized and certification is valid
+        Facade->>Repo: findById(hikerId)
+        Repo-->>Facade: hiker or null
+        alt hiker found
+            Facade->>Hiker: recordCertification(certification, level)
+            Facade->>Repo: save(hiker)
+            Facade->>Events: emit(HikerCertificationRecorded)
+            Facade-->>App: true
+        else target not found
+            Facade-->>App: false
+        end
+    else unauthorized or malformed certification
+        Facade-->>App: false
+    end
+```
 
 ### 5.5 Browse Hikes
 
 #### Level 1
 
-![5.5 Browse Hikes ? Level 1](diagrams/5.5-level1.png)
+```mermaid
+sequenceDiagram
+    actor User as Visitor or Hiker
+    participant App as BrowseHikesApplication
+    participant Hiker as HikerFacade
+    participant Discovery as HikeDiscoveryFacade
+    User->>App: browseHikes(BrowseHikesDto)
+    opt DTO has authenticated actor
+        App->>Hiker: skillLevelOf(actor)
+        Hiker-->>App: SkillLevel or null
+    end
+    App->>Discovery: browse(criteria, skillLevel)
+    Discovery-->>App: List of BrowsedHike
+    App-->>User: List of BrowseHikeResultDto
+```
 
 #### Level 2
 
-![5.5 Browse Hikes ? Level 2](diagrams/5.5-level2-eligibility.png)
-
-![5.5 Browse Hikes ? Level 2](diagrams/5.5-level2-resolving-skill.png)
+```mermaid
+sequenceDiagram
+    participant App as BrowseHikesApplication
+    participant Discovery as HikeDiscoveryFacade
+    participant Repo as HikeListingRepository
+    participant Listing as HikeListing
+    participant Criteria as HikeSearchCriteria
+    participant Policy as EligibilityPolicy
+    App->>Discovery: browse(criteria, hikerSkill)
+    Discovery->>Repo: findAll()
+    Repo-->>Discovery: List of HikeListing
+    loop each listing
+        Discovery->>Listing: isBrowsable(now)
+        Listing-->>Discovery: Boolean
+        Discovery->>Criteria: matches(listing)
+        Criteria-->>Discovery: Boolean
+    end
+    Note over Discovery: Keep matching browsable listings and sort by startTime
+    loop each kept listing
+        Discovery->>Policy: isEligible(hikerSkill, difficulty)
+        Policy-->>Discovery: Boolean
+    end
+    Note over Discovery: Keep matching browsable listings, sort by startTime.
+    Discovery-->>App: List of BrowsedHike
+    Note over App: Each BrowsedHike is mapped to a BrowseHikeResultDto with remainingSpots.
+```
 
 ### 5.6 Sign Up for Hike
 
@@ -433,7 +846,7 @@ sequenceDiagram
     participant App as CancelHikeApplication
     participant Facade as HikeFacade
     participant Repo as HikeRepository
-    participant Notifications as HikeNotificationService
+    participant Notifications as NotificationFacade
     participant Events as DomainEventEmitter
     Organizer->>App: cancelHike(actor, dto)
     App->>Facade: cancel(actor, hikeId, reason)
@@ -441,7 +854,10 @@ sequenceDiagram
     Repo-->>Facade: Hike
     Facade->>Facade: authorize and cancel(reason)
     Facade->>Repo: save(hike)
-    Facade->>Notifications: notifyCancellation(hike)
+    Facade->>Notifications: sendCancellationNotice(hikeId, reason)
+    Notifications->>Notifications: HikeLookup.findById(hikeId)
+    Notifications->>Notifications: find confirmed and waitlisted hikers
+    Notifications->>Notifications: EmailService.sendCancellationNotice(...)
     Facade->>Events: emit(HikeCancelled)
     Facade-->>App: true
 ```
