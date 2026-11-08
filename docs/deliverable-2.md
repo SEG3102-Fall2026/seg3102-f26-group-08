@@ -54,7 +54,75 @@ This document presents the domain design and implementation approach for the Cai
 
 ### 4.1. HikerandOrganizerManagement
 
-![4.1. HikerandOrganizerManagement](diagrams/hiker-domain.png)
+```mermaid
+classDiagram
+    class MembershipStatus {
+        <<enumeration>>
+        ACTIVE
+        EXPIRED
+        SUSPENDED
+    }
+
+    class SkillLevel {
+        <<enumeration>>
+        BEGINNER
+        INTERMEDIATE
+        ADVANCED
+        EXPERT
+    }
+
+    class Hiker {
+        <<entity aggregate root>>
+        +UUID id
+        +String email
+        +String passwordHash
+        +MembershipStatus membershipStatus
+        +SkillLevel organizerLevel
+        +updatePersonalInformation(hikerInfo)
+        +updateMembershipStatus(status)
+        +recordLeaderCertification(certification, level)
+    }
+
+    class Invitation {
+        <<entity aggregate root>>
+        +String code
+        +Boolean used
+        +markUsed()
+    }
+
+    class PersonalInformation {
+        <<valueObject>>
+        +String names
+        +String phone
+        +String homeAddress
+        +LocalDate dateOfBirth
+        +String emergencyContactName
+        +String emergencyContactPhone
+        +SkillLevel skillLevel
+    }
+
+    class WaiverAcceptance {
+        <<valueObject>>
+        +Boolean waiverAccepted
+        +ZonedDateTime acceptedAt
+        +String guardianName
+        +Boolean guardianWaiverAccepted
+        +ZonedDateTime guardianAcceptedAt
+    }
+
+    class LeaderCertification {
+        <<valueObject>>
+        +String certificateNumber
+        +LocalDate issueDate
+        +LocalDate expiryDate
+    }
+
+    Hiker "1" *-- "1" PersonalInformation : personalInformation
+    Hiker "1" *-- "1" WaiverAcceptance : waiver
+    Hiker "1" *-- "0..1" LeaderCertification : certification
+    Hiker --> MembershipStatus
+    Hiker --> SkillLevel
+```
 
 ### 4.2 Hike Management
 
@@ -123,7 +191,43 @@ classDiagram
 
 ### 4.5 Trail Catalog
 
-![4.5 Trail Catalog](diagrams/4.5-trail-catalog-class-diagram.png)
+```mermaid
+classDiagram
+    class Trail {
+        <<entity aggregate root>>
+        +UUID id
+        +String name
+        +Boolean hikingPermitted
+        +SkillLevel difficulty
+        +OpenSeason openSeason
+        +Route route
+        +startingPoint() RoutePoint
+        +allowsHike(date) Boolean
+    }
+
+    class Route {
+        <<valueObject>>
+        +List~RoutePoint~ points
+    }
+
+    class RoutePoint {
+        <<valueObject>>
+        +Double latitude
+        +Double longitude
+    }
+
+    class OpenSeason {
+        <<enumeration>>
+        YEAR_ROUND
+        SUMMER_ONLY
+        WINTER_ONLY
+        +isOpenOn(date) Boolean
+    }
+
+    Trail "1" *-- "1" Route
+    Trail "1" *-- "1" OpenSeason
+    Route "1" *-- "1..*" RoutePoint
+```
 
 ### 4.6 Reporting
 
@@ -146,13 +250,35 @@ classDiagram
         +UUID hikeId
         +String reason
     }
+
+    class NotificationFacade {
+        <<facade>>
+        +sendReminder(hikeId)
+        +sendCancellationNotice(hikeId, reason)
+    }
+
+    class HikeLookup {
+        <<repository/service>>
+        +findById(hikeId) Hike
+        +confirmedHikers(hikeId) List~UUID~
+    }
+
+    class HikeNotificationService {
+        <<domain service port>>
+        +notifyCancellation(hike)
+    }
+
     class EmailService {
-        <<service>>
+        <<external service>>
         +sendReminder()
         +sendCancellationNotice()
     }
-    HikeReminder "0..*" --> "1" EmailService
-    CancellationNotice "1" --> "1" EmailService
+
+    NotificationFacade --> HikeLookup : retrieves hike and recipients
+    NotificationFacade --> HikeNotificationService : coordinates notification
+    HikeNotificationService --> EmailService : sends email
+    NotificationFacade --> HikeReminder : records attempts
+    NotificationFacade --> CancellationNotice : creates notice
 ```
 
 ### 4.8 Authentication and Authorization
@@ -304,7 +430,7 @@ sequenceDiagram
     participant App as CancelHikeApplication
     participant Facade as HikeFacade
     participant Repo as HikeRepository
-    participant Notifications as HikeNotificationService
+    participant Notifications as NotificationFacade
     participant Events as DomainEventEmitter
     Organizer->>App: cancelHike(actor, dto)
     App->>Facade: cancel(actor, hikeId, reason)
@@ -312,7 +438,10 @@ sequenceDiagram
     Repo-->>Facade: Hike
     Facade->>Facade: authorize and cancel(reason)
     Facade->>Repo: save(hike)
-    Facade->>Notifications: notifyCancellation(hike)
+    Facade->>Notifications: sendCancellationNotice(hikeId, reason)
+    Notifications->>Notifications: HikeLookup.findById(hikeId)
+    Notifications->>Notifications: find confirmed and waitlisted hikers
+    Notifications->>Notifications: EmailService.sendCancellationNotice(...)
     Facade->>Events: emit(HikeCancelled)
     Facade-->>App: true
 ```
