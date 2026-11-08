@@ -72,19 +72,19 @@ classDiagram
     }
 
     class Hiker {
-        <<entity aggregate root>>
+        <<entity>>
         +UUID id
         +String email
         +String passwordHash
         +MembershipStatus membershipStatus
-        +SkillLevel organizerLevel
+        +SkillLevel organizerLevel [0..1]
         +updatePersonalInformation(hikerInfo)
         +updateMembershipStatus(status)
         +recordLeaderCertification(certification, level)
     }
 
     class Invitation {
-        <<entity aggregate root>>
+        <<entity>>
         +String code
         +Boolean used
         +markUsed()
@@ -194,15 +194,14 @@ classDiagram
 ```mermaid
 classDiagram
     class Trail {
-        <<entity aggregate root>>
+        <<entity>>
         +UUID id
         +String name
         +Boolean hikingPermitted
         +SkillLevel difficulty
         +OpenSeason openSeason
-        +Route route
-        +startingPoint() RoutePoint
-        +allowsHike(date) Boolean
+        +startingPoint() : RoutePoint
+        +allowsHike(LocalDate date) : Boolean
     }
 
     class Route {
@@ -221,12 +220,13 @@ classDiagram
         YEAR_ROUND
         SUMMER_ONLY
         WINTER_ONLY
-        +isOpenOn(date) Boolean
+        +isOpenOn(LocalDate date) : Boolean
     }
 
     Trail "1" *-- "1" Route
     Trail "1" *-- "1" OpenSeason
     Route "1" *-- "1..*" RoutePoint
+    note for Trail "Aggregate root of the Trail aggregate. Difficulty uses the four-level SkillLevel scale (D1 assumption 7)."
 ```
 
 ### 4.6 Reporting
@@ -235,11 +235,11 @@ classDiagram
 classDiagram
     class TrailUsageReportService {
         <<domainService>>
-        +generate(trailId, period) TrailUsageReport
+        +generate(UUID trailId, ReportingPeriod period) : TrailUsageReport
     }
     class TrailUsageDataSource {
         <<interface>>
-        +hikesOnTrail(trailId, period) List~HikeUsage~
+        +hikesOnTrail(UUID trailId, ReportingPeriod period) : List~HikeUsage~
     }
     class TrailUsageReport {
         <<valueObject>>
@@ -253,7 +253,7 @@ classDiagram
         <<valueObject>>
         +LocalDate startDate
         +LocalDate endDate
-        +contains(date) Boolean
+        +contains(LocalDate date) : Boolean
     }
     class HikeUsage {
         <<valueObject>>
@@ -265,6 +265,8 @@ classDiagram
     TrailUsageReportService --> TrailUsageReport : creates
     TrailUsageDataSource --> HikeUsage : returns
     TrailUsageReport "1" *-- "1" ReportingPeriod
+    note for TrailUsageReport "trailId is an id reference to Trail (Trail Catalog). No aggregate: the report is never stored."
+    note for HikeUsage "hikeId is an id reference to Hike (Hike Management)."
 ```
 
 ### 4.7 Notifications and Reminders
@@ -326,7 +328,7 @@ classDiagram
         +LocalDate date
         +ForecastLocation location
         +PrecipitationType precipitation
-        +warning() WeatherWarning
+        +warning() : WeatherWarning
     }
     class ForecastLocation {
         <<valueObject>>
@@ -346,16 +348,17 @@ classDiagram
     }
     class WeatherForecastingFacade {
         <<facade>>
-        +warningFor(location, date) WeatherWarning
+        +warningFor(ForecastLocation location, LocalDate date) : WeatherWarning
     }
     class WeatherService {
         <<interface>>
-        +forecastFor(location, date) WeatherForecast
+        +forecastFor(ForecastLocation location, LocalDate date) : WeatherForecast
     }
     WeatherForecast "1" *-- "1" ForecastLocation
     WeatherForecast "1" --> "1" PrecipitationType
     WeatherForecastingFacade --> WeatherService : uses
     WeatherForecastingFacade --> WeatherWarning : creates
+    note for WeatherForecastingFacade "Returns null when the forecast is unavailable or shows no rain or snow. The failure is logged."
 ```
 
 ## 5. Use Case Realizations (Sequence Diagrams)
@@ -395,11 +398,13 @@ sequenceDiagram
     Facade->>Hikers: existsByEmail(email)
     Hikers-->>Facade: emailExists
     Facade->>Validation: validate(hikerInfo, invitation, emailExists, today)
+    Note right of Validation: Check unused invitation, unique email and mandatory fields.<br/>Check waiver and guardian consent when age is under 18.
     Validation-->>Facade: valid or invalid
     alt invalid
-        Facade-->>Facade: return null without saving
+        Facade-->>Facade: Result is null
+        Note over Facade: No hiker is saved, no invitation is consumed and no change event is emitted.
     else valid
-        Facade-->>Facade: continue to hiker creation
+        Facade-->>Facade: Continue phases B and C, then return hikerId
     end
 ```
 
@@ -412,8 +417,9 @@ sequenceDiagram
     participant Factory as HikerFactory
     participant Repo as HikerRepository
     Facade->>Factory: create(hikerInfo, clock.now())
-    Note over Factory: Generate UUID and hash password
+    Note over Factory: Obtain a fresh UUID and hash the password using an injected password-hashing service.
     Factory-->>Facade: hiker
+    Note right of Factory: Personal info comes from DTO fields; waiver records acceptance time and guardian details when applicable.
     Facade->>Repo: save(hiker)
     Repo-->>Facade: saved
 ```
@@ -428,11 +434,16 @@ sequenceDiagram
     participant Repo as InvitationRepository
     participant Events as DomainEventEmitter
     Facade->>Invitation: markUsed()
+    Note right of Invitation: Set used to true
     Facade->>Repo: save(invitation)
-    Note over Facade,Repo: Hiker and invitation saves are atomic
+    Note over Facade,Repo: Complete atomic save of hiker and invitation; roll back both on failure.
     Facade->>Events: emit(HikerRegistered)
+    Note right of Events: Records hiker creation, ACTIVE membership and waiver acceptance.
     Facade->>Events: emit(InvitationUsed)
+    Note right of Events: Payload identifies invitation code and new hiker ID.
+    Note over Facade: Publish only after both saves succeed.
     Facade-->>Facade: return hiker.id
+    Note over Facade: Return hiker.id to RegisterHikerApplication
 ```
 
 ### 5.2 Update Hiker Personal Information
@@ -475,9 +486,10 @@ sequenceDiagram
         Repo-->>Facade: hiker or null
         alt hiker exists
             Facade->>Hiker: updatePersonalInformation(hikerInfo)
-            Note over Hiker: Protected fields remain unchanged
+            Note right of Hiker: Replace names, phone, address, emergency contact and skill level.<br/>Preserve email, birth date, membership, certification, organizer level, password and waiver.<br/>EXPIRED or SUSPENDED membership does not block this operation.
             Facade->>Repo: save(hiker)
             Facade->>Events: emit(HikerPersonalInformationUpdated)
+            Note right of Events: Identifies hiker and changed profile fields.
             Facade-->>Facade: return true
         else hiker not found
             Facade-->>Facade: return false
@@ -524,6 +536,7 @@ sequenceDiagram
             Hiker-->>Facade: previousStatus
             Facade->>Repo: save(hiker)
             Facade->>Events: emit(HikerMembershipStatusUpdated)
+            Note over Hiker: Existing sign-ups are another aggregate and are not touched.
             Facade-->>App: true
         else target not found
             Facade-->>App: false
@@ -625,8 +638,9 @@ sequenceDiagram
         Discovery->>Policy: isEligible(hikerSkill, difficulty)
         Policy-->>Discovery: Boolean
     end
+    Note over Discovery: Keep matching browsable listings, sort by startTime.
     Discovery-->>App: List of BrowsedHike
-    Note over App: Map each result and calculate remainingSpots
+    Note over App: Each BrowsedHike is mapped to a BrowseHikeResultDto with remainingSpots.
 ```
 
 ### 5.6 Sign Up for Hike
