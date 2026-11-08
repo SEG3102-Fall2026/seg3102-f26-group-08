@@ -68,7 +68,10 @@ class HikerFactoryStub {
 data class Snapshot(val hikers: Map<UUID, HikerRecord>, val invitations: Map<String, Boolean>,
     val signUps: List<SignUpRecord>, val events: List<Any>, val notifications: List<Any>)
 class HikerContractFixture {
-    var clock: Clock = Clock.fixed(Instant.parse("2026-10-10T16:00:00Z"), ZoneId.of("America/Toronto"))
+    // Shared with the other features: set by "the application clock is ..." in contracts/shared/SharedSteps.
+    var clock: Clock
+        get() = seg3102.hikingapp.contracts.shared.ScenarioContext.clock
+        set(value) { seg3102.hikingapp.contracts.shared.ScenarioContext.clock = value }
     val hikers = HikerRepositoryStub()
     val invitations = InvitationRepositoryStub()
     val events = EventEmitterStub()

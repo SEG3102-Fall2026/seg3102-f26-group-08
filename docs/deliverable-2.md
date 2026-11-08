@@ -50,6 +50,16 @@ This document presents the domain design and implementation approach for the Cai
 
 - Browse Hikes displays upcoming OPEN and FULL hikes matching the search criteria, sorted by start time. Hikes up to one difficulty level above a hiker's skill are considered eligible. Visitors are not eligible, but all matching hikes remain visible regardless of eligibility.
 
+- Send Hike Reminder sends reminders only when the hike starts exactly 24 hours after the application clock, compared to the minute. If the hike or its trail cannot be found, no reminder is prepared and the command returns false. If the email service fails for one recipient, that attempt is recorded with status FAILED and the remaining recipients still receive their reminders.
+
+- EmailService is called by the application layer. Email is an outside service, and the spec puts outside services in application.services. If the domain called EmailService, the domain would depend on the application layer, which is the wrong direction. So SendHikeReminderApplication sends the emails, and the domain only decides who gets one and what goes in it.
+
+- One HikeReminder and one HikeReminderSent per recipient. In 4.7, HikeReminder has hikerId and status, so each reminder belongs to one hiker. This lets us record whether each email worked or failed on its own. “System” isn’t stored in the reminder. It goes in the event as the actor that sent it.
+
+- NotificationFacade is split into prepareHikeReminder and recordReminder. The emails are sent in the application layer, between the two calls. prepareHikeReminder does the checks and returns who to email and with what warning, or null if the reminder can’t be sent. recordReminder then saves the result for each hiker after their email is attempted.
+
+- Duplicate check. If any reminder is already recorded for a hike, existsForHike returns true and the command returns false. A failed attempt also counts, so the reminder is never sent a second time for the same hike.
+
 ## 4. Domain Models (Class Diagrams)
 
 ### 4.1. HikerandOrganizerManagement
@@ -943,10 +953,99 @@ sequenceDiagram
 
 ### 5.11 Send Hike Reminder
 
+#### Level 1
+
+```mermaid
+sequenceDiagram
+    participant Scheduler
+    participant App as SendHikeReminderApplication
+    participant Facade as NotificationFacade
+    participant Email as EmailService
+    Scheduler->>App: sendHikeReminder(hikeInfo)
+    App->>Facade: prepareHikeReminder(hikeInfo.hikeId)
+    Facade-->>App: reminderInfo (or null)
+    alt reminderInfo is null
+        App-->>Scheduler: false
+    else
+        loop for each recipient
+            App->>Email: sendReminder(recipient.email, reminderInfo)
+            Email-->>App: status
+            App->>Facade: recordReminder(hikeId, recipient.hikerId, status)
+        end
+        App-->>Scheduler: true
+    end
+```
+
+#### Level 2
+
+```mermaid
+sequenceDiagram
+    participant App as SendHikeReminderApplication
+    participant Facade as NotificationFacade
+    participant Clock
+    participant Hike as HikeLookup
+    participant Reminders as HikeReminderRepository
+    participant Trail as TrailLookup
+    participant Weather as WeatherForecastingFacade
+    participant Hiker as HikerLookup
+    participant Factory as HikeReminderFactory
+    participant Events as DomainEventEmitter
+
+    Note over App,Events: prepareHikeReminder
+    App->>Facade: prepareHikeReminder(hikeId)
+    Facade->>Clock: now()
+    Clock-->>Facade: now
+    Facade->>Hike: findById(hikeId)
+    Hike-->>Facade: hike
+    Facade->>Reminders: existsForHike(hikeId)
+    Reminders-->>Facade: alreadySent
+    Facade->>Facade: canSendReminder(hike, now, alreadySent)
+    alt cannot send
+        Facade-->>App: null
+    else can send
+        Facade->>Trail: findById(hike.trailId)
+        Trail-->>Facade: trail
+        Facade->>Weather: warningFor(ForecastLocation(trail.startingPoint()), hike.startTime.toLocalDate())
+        Weather-->>Facade: warning (or null)
+        Facade->>Hike: confirmedHikers(hikeId)
+        Hike-->>Facade: hikerIds
+        loop for each hikerId
+            Facade->>Hiker: findById(hikerId)
+            Hiker-->>Facade: hiker
+        end
+        Facade-->>App: reminderInfo(hike, trail, warning, recipients)
+    end
+
+    Note over App,Events: recordReminder (once per recipient)
+    App->>Facade: recordReminder(hikeId, hikerId, status)
+    Facade->>Clock: now()
+    Clock-->>Facade: now
+    Facade->>Factory: create(hikeId, hikerId, now, status)
+    Factory-->>Facade: reminder
+    Facade->>Reminders: save(reminder)
+    Facade->>Events: emit(HikeReminderSent(reminder, "System"))
+```
+
 ## 6. AI Assistance Declaration
 
 Lina : I used OpenAI Codex to help write the Kotlin code for Register Hiker and Update Personal Information. I asked it to follow our existing contracts, reuse the shared Hiker model and update the Cucumber steps and test stubs. I also asked it to add checks that the results match the contracts, such as creating a hiker after valid registration and keeping protected information unchanged during a profile update. I verified the code by running hikerContracts in my terminal: all 23 scenarios passed
 
 Ipinoluwa Hezekiah Shobayo: I used the Copilot GPT 5.6 to help generate and organize the Kotlin implementation for the Hike Management domain. I asked it to follow the existing project structure and contracts, and to implement the Hike aggregate, lifecycle records, repositories, factory, facade, domain events, and application services for Create Hike, Close Hike, and Cancel Hike. I reviewed the generated code, corrected compilation issues, and verified the implementation with `./gradlew compileKotlin test --tests 'seg3102.hikingapp.domain.HikeManagement.HikeTest'`, which completed successfully. The full Cucumber suite still requires the remaining step definitions for the Create Hike, Close Hike, and Cancel Hike contracts.
 
+Joshua Fong Suk Koon: I used Claude Code (Claude Opus 5.5, Anthropic) to help implement Send Hike Reminder from my Level 1 and Level 2 sequence diagrams. I asked it to write the Notifications domain classes (HikeReminder, ReminderInfo, the lookup, repository and factory interfaces, the HikeReminderSent event and NotificationFacade), the EmailService interface, SendHikeReminderApplication, the test stubs and the Cucumber step definitions for `send_hike_reminder.feature`. I also asked it to move the "application clock" and "command returns true/false" steps into shared step definitions so that every feature can use them, which required small changes to the hiker step files. It wrote one Section 3 bullet describing implementation behaviour (exact 24-hour check, missing hike or trail, failed emails). I created the sequence diagrams myself; I also asked Claude to review them, and it pointed out inconsistencies with the contract and with teammates' diagrams in the form of questions, which I then resolved myself. I verified the result by checking the code against my diagrams and running `./gradlew test`: all 5 Send Hike Reminder scenarios pass, and the existing hiker, administration and browsing contracts still pass.
+
 ## 7. References
+
+1. CAR-HMS Initial Requirements Document (CAR-Req-01), SEG3102, University of Ottawa, Fall 2026.
+2. Deliverable 2: Domain, project specification, SEG3102, University of Ottawa, Fall 2026.
+3. Deliverable 1 reference solution elements, provided by the course instructor, SEG3102, University of Ottawa, Fall 2026.
+4. Team 8 Deliverable 1 report: [deliverable-1.md](deliverable-1.md)
+5. Course example of use case realizations (`uc_realization` branch): <https://github.com/SEG3102-Fall2026/auction-system-tutorials>
+6. Team GitHub repository: <https://github.com/SEG3102-Fall2026/seg3102-f26-group-08>
+7. National Capital Commission trail dataset: <https://ncc-hub-ncc-ccn.hub.arcgis.com/datasets/c0b7abc0c9a74a0285807ea257ae4e00_1/about>
+8. Cucumber documentation: <https://cucumber.io/docs/>
+9. Kotlin documentation: <https://kotlinlang.org/docs/>
+10. Mermaid documentation (class and sequence diagrams): <https://mermaid.js.org/>
+11. GitHub Actions documentation (manually triggered workflows): <https://docs.github.com/en/actions>
+12. Guidelines for declaring the use of LLMs in software engineering: <https://llm-guidelines.org/guidelines/declare-usage/>
+13. Generative AI tools named in Section 6: Claude Code <https://claude.com/claude-code>, OpenAI Codex <https://openai.com/codex/>, GitHub Copilot <https://github.com/features/copilot>
