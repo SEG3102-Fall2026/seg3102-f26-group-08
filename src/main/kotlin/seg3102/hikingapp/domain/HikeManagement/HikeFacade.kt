@@ -58,27 +58,4 @@ class HikeFacade(
         return true
     }
 
-    fun findById(hikeId: UUID): Hike? {
-        return hikes.findById(hikeId)
-    }
-
-    fun markFull(hikeId: UUID, performer: String): Boolean {
-        val hike = hikes.findById(hikeId) ?: return false
-        val now = ZonedDateTime.now(clock).withZoneSameInstant(hike.startTime.zone)
-
-        if (!hike.markFull(now, performer)) return false
-
-        hikes.save(hike)
-        return true
-    }
-
-    fun reopen(hikeId: UUID, performer: String): Boolean {
-        val hike = hikes.findById(hikeId) ?: return false
-        val now = ZonedDateTime.now(clock).withZoneSameInstant(hike.startTime.zone)
-
-        if (!hike.reopen(now, performer)) return false
-
-        hikes.save(hike)
-        return true
-    }
 }
