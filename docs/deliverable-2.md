@@ -419,7 +419,7 @@ sequenceDiagram
     Facade->>Factory: create(hikerInfo, clock.now())
     Note over Factory: Obtain a fresh UUID and hash the password using an injected password-hashing service.
     Factory-->>Facade: hiker
-    Note right of Factory: Personal info comes from DTO fields; waiver records acceptance time and guardian details when applicable.
+    Note over Factory: Personal info comes from DTO fields. Waiver records acceptance time and guardian details when applicable.
     Facade->>Repo: save(hiker)
     Repo-->>Facade: saved
 ```
@@ -436,7 +436,7 @@ sequenceDiagram
     Facade->>Invitation: markUsed()
     Note right of Invitation: Set used to true
     Facade->>Repo: save(invitation)
-    Note over Facade,Repo: Complete atomic save of hiker and invitation; roll back both on failure.
+    Note over Facade: Complete atomic save of hiker and invitation. Roll back both on failure.
     Facade->>Events: emit(HikerRegistered)
     Note right of Events: Records hiker creation, ACTIVE membership and waiver acceptance.
     Facade->>Events: emit(InvitationUsed)
