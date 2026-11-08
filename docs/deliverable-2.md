@@ -229,6 +229,7 @@ classDiagram
 classDiagram
     class AuthenticatedActor {
         <<data transfer object>>
+        +String subject
     }
 
     class AuthenticatedHikerResolver {
@@ -237,9 +238,19 @@ classDiagram
         +resolveValidHikerId(actor: AuthenticatedActor) UUID?
     }
 
+    class HikerRepository {
+        <<interface>>
+        +findById(id: UUID) Hiker?
+        +findByEmail(email: String) Hiker?
+        +existsByEmail(email: String) Boolean
+        +save(hiker: Hiker)
+    }
+
     class HikerFacade {
+        -HikerRepository hikers
         -AuthenticatedHikerResolver hikerResolver
         +skillLevelOf(actor: AuthenticatedActor) SkillLevel?
+        +hikerFor(actor: AuthenticatedActor) Hiker?
         +updatePersonalInformation(actor: AuthenticatedActor, information: UpdateHikerPersonalInformationDto) Boolean
     }
 
@@ -248,11 +259,15 @@ classDiagram
         +String email
         +MembershipStatus membershipStatus
         +SkillLevel skillLevel
+        +isActiveMember() Boolean
+        +isOrganizer() Boolean
     }
 
     HikerFacade --> AuthenticatedHikerResolver : uses
-    HikerFacade --> Hiker : retrieves through repository
+    HikerFacade --> HikerRepository : uses
+    HikerRepository --> Hiker : retrieves
     AuthenticatedHikerResolver ..> AuthenticatedActor : resolves identity
+    HikerFacade ..> AuthenticatedActor : receives
 ```
 
 ### 4.9 Weather Forecasting
