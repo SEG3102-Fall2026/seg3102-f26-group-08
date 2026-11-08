@@ -760,21 +760,100 @@ sequenceDiagram
 
 #### Level 1
 
-![5.6 Sign Up for Hike ? Level 1](diagrams/5.6-level1.png)
+```mermaid
+sequenceDiagram
+    actor Hiker
+    participant CARHMS as CAR-HMS
+    Hiker->>CARHMS: Request to sign up for a hike
+    CARHMS-->>Hiker: Display sign-up result
+    alt Sign-up successful
+        CARHMS-->>Hiker: Display confirmation
+    else Sign-up unsuccessful
+        CARHMS-->>Hiker: Display reason for rejection
+    end
+```
 
 #### Level 2
 
-![5.6 Sign Up for Hike ? Level 2](diagrams/5.6-level2.png)
+```mermaid
+sequenceDiagram
+    participant App as SignUpForHikeApplication
+    participant Hike as HikeManagement
+    participant SignUp as SignUpandWaitlistManagement
+    participant Hiker as HikerandOrganizerManagement
+    App->>Hiker: Check membership and skill eligibility
+    Hiker-->>App: Return eligibility result
+    alt Eligibility fails
+        App-->>App: Return unsuccessful result
+    else Eligibility succeeds
+        App->>Hike: Retrieve hike details
+        Hike-->>App: Return hike details
+        App->>SignUp: Check deadline and duplicate registration
+        SignUp-->>App: Return validation result
+        alt Validation fails
+            App-->>App: Return unsuccessful result
+        else Validation succeeds
+            App->>SignUp: Check hike capacity
+            SignUp-->>App: Return capacity status
+            alt Available place
+                App->>SignUp: Create confirmed sign-up
+                SignUp-->>App: Return sign-up ID
+            else Hike is full
+                App->>SignUp: Add hiker to waitlist
+                SignUp-->>App: Return waitlist ID
+            end
+        end
+    end
+```
 
 ### 5.7 Cancel Sign-Up
 
 #### Level 1
 
-![5.7 Cancel Sign Up ? Level 1](diagrams/5.7-level1.png)
+```mermaid
+sequenceDiagram
+    actor Hiker
+    participant CARHMS as CAR-HMS
+    Hiker->>CARHMS: Request to cancel sign-up
+    CARHMS-->>Hiker: Display cancellation result
+    alt Cancellation successful
+        CARHMS-->>Hiker: Display cancellation confirmation
+    else Cancellation unsuccessful
+        CARHMS-->>Hiker: Display reason for rejection
+    end
+```
 
 #### Level 2
 
-![5.7 Cancel Sign Up ? Level 2](diagrams/5.7-level2.png)
+```mermaid
+sequenceDiagram
+    participant App as CancelSignUpApplication
+    participant SignUp as SignUpandWaitlistManagement
+    participant Hike as HikeManagement
+    Note over App: signUpId: UUID<br/>AuthenticatedActor
+    App->>SignUp: Validate cancellation request
+    SignUp-->>App: Return validation result
+    alt Validation fails
+        App-->>App: Return false
+    else Validation succeeds
+        App->>SignUp: Cancel sign-up
+        SignUp-->>App: Return cancellation result
+        alt Confirmed sign-up cancelled
+            App->>SignUp: Check waitlist
+            SignUp-->>App: Return waitlist status
+            alt Waitlisted participant exists
+                App->>SignUp: Promote first waitlisted hiker
+                SignUp-->>App: Return promotion result
+            else No waitlisted participant
+                App->>Hike: Update hike status if appropriate
+                Hike-->>App: Return updated status
+            end
+        else Waitlisted sign-up cancelled
+            App-->>App: Complete cancellation
+        end
+    end
+    App-->>App: Return true or false
+```
 
 ### 5.8 Create Hike
 
