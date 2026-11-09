@@ -114,6 +114,8 @@ class HikerBaselineSteps : En {
         Then("invitation code state is unchanged") { assertEquals(f.before.invitations, f.invitations.records) }
         Given("trusted authenticated actor subject {string} resolves to hiker {string}") { subject: String, name: String ->
             f.actor = AuthenticatedActor(subject); f.resolver.accounts[subject] = f.seed(name)
+            // Shared with the sign-up and hike features, which resolve the same actor in their own fixtures.
+            seg3102.hikingapp.contracts.shared.ScenarioContext.setActor(subject, name)
         }
         Given("Alex's email is {string} and birth date is {string}") { email: String, birth: String ->
             f.hikers.save(f.profile("Alex").copy(email = email, birth = LocalDate.parse(birth)))
@@ -129,8 +131,12 @@ class HikerBaselineSteps : En {
         Given("^Alex has (ACTIVE|EXPIRED|SUSPENDED) membership$") { status: String -> f.hikers.save(f.profile("Alex").copy(membership = MembershipStatus.valueOf(status))) }
         Given("trusted authenticated actor subject {string} resolves to an administrator with no hiker account") { subject: String ->
             f.actor = AuthenticatedActor(subject); f.resolver.accounts[subject] = null
+            seg3102.hikingapp.contracts.shared.ScenarioContext.setActor(subject, null)
         }
-        Given("the trusted actor's authenticated session has expired") { f.resolver.expired += f.actor.subject }
+        Given("the trusted actor's authenticated session has expired") {
+            f.resolver.expired += f.actor.subject
+            seg3102.hikingapp.contracts.shared.ScenarioContext.sessionExpired = true
+        }
         When("the application command updateHikerPersonalInformation is invoked with that actor and UpdateHikerPersonalInformationDto") {
             f.before = f.snapshot()
             f.result = f.updateCommand.updateHikerPersonalInformation(f.actor, f.update)
@@ -155,6 +161,9 @@ class HikerBaselineSteps : En {
         Then("all existing sign-ups remain unchanged") { assertEquals(f.before.signUps, f.signUps) }
         Then("Alex's profile is unchanged") { assertEquals(f.before.hikers[f.names["Alex"]], f.profile("Alex")) }
         Then("all hiker profiles are unchanged") { assertEquals(f.before.hikers, f.hikers.records) }
-        Then("no domain records change and no notification is attempted") { assertEquals(f.before, f.snapshot()) }
+        Then("no domain records change and no notification is attempted") {
+            // The sign-up features register their own check through ScenarioContext.
+            seg3102.hikingapp.contracts.shared.ScenarioContext.noChangeCheck?.invoke() ?: assertEquals(f.before, f.snapshot())
+        }
     }
 }

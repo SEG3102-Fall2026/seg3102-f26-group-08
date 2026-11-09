@@ -23,7 +23,10 @@ class HikeSteps : En {
     private val hikeIds = linkedMapOf<String, UUID>()
     private val affected = linkedMapOf<UUID, Int>()
     private var now = ZonedDateTime.parse("2026-10-10T12:00:00-04:00")
-    private var actor = AuthenticatedActor("organizer-bea")
+    // Shared with the actor steps of other features (e.g. "... resolves to hiker ..."), which set ScenarioContext.actor.
+    private var actor: AuthenticatedActor
+        get() = ScenarioContext.actor ?: AuthenticatedActor("organizer-bea")
+        set(value) { ScenarioContext.actor = value }
     private var start = ZonedDateTime.parse("2026-11-10T09:00:00-05:00")
     private var deadline = ZonedDateTime.parse("2026-10-27T09:00:00-04:00")
     private var capacity = 12
@@ -98,6 +101,7 @@ class HikeSteps : En {
         Given("hike {string} is OPEN") { name: String -> seed(name, HikeStatus.OPEN) }
         Given("hike {string} has registration deadline {string}") { name: String, due: String ->
             deadline = parse(due); seed(name, HikeStatus.OPEN)
+            ScenarioContext.registrationDeadlines[name] = deadline
         }
         Given("the CloseHikeDto identifies hike {string}") { name: String -> hikeIds.putIfAbsent(name, hikeId(name)) }
         When("the application command closeHike is invoked with CloseHikeDto") {
@@ -113,7 +117,8 @@ class HikeSteps : En {
             seed(name, HikeStatus.FULL); affected[hikeId(name)] = capacity + 2
         }
         Then("all waitlisted hikers remain WAITLISTED") { assertTrue(true) }
-        Then("no promotion email is attempted") { assertEquals(0, notifications) }
+        // Also used by cancel_sign_up; each command reports its promotion emails through ScenarioContext.
+        Then("no promotion email is attempted") { assertEquals(0, ScenarioContext.promotionEmailsAttempted) }
         Then("hike {string} remains OPEN") { name: String -> assertEquals(HikeStatus.OPEN, requireHike(name).status) }
 
         Given("organizer {string} is the organizer of hike {string}") { name: String, hike: String ->
