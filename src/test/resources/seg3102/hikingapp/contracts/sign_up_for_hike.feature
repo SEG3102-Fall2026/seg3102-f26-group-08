@@ -2,7 +2,7 @@ Feature: signUpForHike confirms a place or appends to the waitlist
 
   Background:
     Given the application clock is "2026-10-10T12:00:00-04:00" in "America/Toronto"
-    And trusted authenticated actor subject "hiker-alex" resolves to hiker "Alex"
+    And the sign-up fixture authenticates subject "hiker-alex" as hiker "Alex"
     And hiker "Alex" has ACTIVE membership and BEGINNER skill
     And hike "10000000-0000-0000-0000-000000000001" has difficulty "easy", status "open", capacity 2 and 0 confirmed sign-ups
     And that hike has registration deadline "2026-10-11T12:00:00-04:00"

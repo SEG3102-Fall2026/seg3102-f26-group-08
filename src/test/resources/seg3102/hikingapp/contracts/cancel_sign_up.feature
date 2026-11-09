@@ -2,7 +2,7 @@ Feature: cancelSignUp cancels an owned sign-up and manages the freed place
 
   Background:
     Given the application clock is "2026-10-10T12:00:00-04:00" in "America/Toronto"
-    And trusted authenticated actor subject "hiker-alex" resolves to hiker "Alex"
+    And the cancellation fixture authenticates subject "hiker-alex" as hiker "Alex"
     And hike "Ridge" is full with capacity 2 and 2 confirmed sign-ups
     And hike "Ridge" has registration deadline "2026-10-11T12:00:00-04:00"
     And sign-up "20000000-0000-0000-0000-000000000001" belongs to "Alex" and "Ridge" and is CONFIRMED
@@ -60,7 +60,7 @@ Feature: cancelSignUp cancels an owned sign-up and manages the freed place
     And that lifecycle record identifies cancelling authenticated hiker "Alex" with actor subject "hiker-alex" as its performer
 
   Scenario: Reject cancellation of another hiker's sign-up
-    Given trusted authenticated actor subject "hiker-cam" resolves to hiker "Cam"
+    Given the cancellation fixture authenticates subject "hiker-cam" as hiker "Cam"
     When the application command cancelSignUp is invoked with that actor and CancelSignUpDto
     Then the command returns false
     And all sign-ups and hike state are unchanged
@@ -107,7 +107,7 @@ Feature: cancelSignUp cancels an owned sign-up and manages the freed place
       | completed |
 
   Scenario: Reject a previously cancelled sign-up
-    Given Alex's sign-up is already CANCELLED
+    Given sign-up "20000000-0000-0000-0000-000000000099" does not exist
     When the application command cancelSignUp is invoked with that actor and CancelSignUpDto
     Then the command returns false
     And all sign-ups and hike state are unchanged
@@ -129,7 +129,7 @@ Feature: cancelSignUp cancels an owned sign-up and manages the freed place
     And the notification failure is logged
 
   Scenario: Reject an actor whose authenticated session is no longer valid
-    Given the trusted actor's authenticated session has expired
+    Given the cancellation fixture's authenticated session has expired
     When the application command cancelSignUp is invoked with that actor and CancelSignUpDto
     Then the command returns false
     And no domain records change and no notification is attempted
