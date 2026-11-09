@@ -31,11 +31,11 @@ class SignUpFacade(
         // Only active members can sign up.
         if (!hiker.isActiveMember()) return null
 
-        // Organizers cannot sign up for hikes.
-        if (hiker.isOrganizer()) return null
-
         // Retrieve the hike.
         val hike = hikes.findById(signUpInfo.hikeId) ?: return null
+
+        // The organizer of the selected hike cannot take a participant place in it.
+        if (hike.organizerId == hiker.id) return null
 
         // Only open or full hikes can accept registrations.
         if (hike.status != HikeStatus.OPEN &&
@@ -104,4 +104,7 @@ class SignUpFacade(
 
         return signUpId
     }
+
+    /** Lets the application layer read the saved sign-up (status and waitlist position) for the result email. */
+    fun findSignUp(signUpId: UUID): SignUp? = signUps.findById(signUpId)
 }
