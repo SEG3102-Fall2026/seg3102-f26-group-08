@@ -51,9 +51,7 @@ class HikerBaselineSteps : En {
         assertEquals(f.before.events, f.events.emitted); assertEquals(f.before.notifications, f.events.notifications)
     }
     init {
-        Given("the application clock is {string} in {string}") { time: String, zone: String ->
-            f.clock = Clock.fixed(OffsetDateTime.parse(time).toInstant(), ZoneId.of(zone))
-        }
+        // "the application clock is ..." is defined once in contracts/shared/SharedSteps (used by several features).
         Given("invitation code {string} exists and is unused") { code: String -> f.invitations.records[code] = false }
         Given("no hiker has email {string}") { email: String -> assertNull(f.hikers.byEmail(email)) }
         Given("the RegisterHikerDto contains:") { table: DataTable ->
@@ -137,9 +135,9 @@ class HikerBaselineSteps : En {
         When("the application command updateHikerPersonalInformation is invoked with that actor and UpdateHikerPersonalInformationDto") {
             f.before = f.snapshot()
             f.result = f.updateCommand.updateHikerPersonalInformation(f.actor, f.update)
+            // "the command returns true/false" are defined once in contracts/shared/SharedSteps.
+            seg3102.hikingapp.contracts.shared.ScenarioContext.recordResult(f.result!!) { successfulUpdate() }
         }
-        Then("the command returns true") { successfulUpdate() }
-        Then("the command returns false") { assertEquals(false, f.result) }
         Then("Alex's names, phone, address, emergency contact and skill equal the DTO fields") { editable("Alex") }
         Then("Alex's editable profile fields equal the DTO fields") { editable("Alex") }
         Then("Bea's editable profile fields equal the DTO fields") { editable("Bea") }
