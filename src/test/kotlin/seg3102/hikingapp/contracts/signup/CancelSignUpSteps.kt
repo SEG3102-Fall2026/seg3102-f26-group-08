@@ -1,17 +1,23 @@
-
 package seg3102.hikingapp.contracts.signup
 
 import io.cucumber.java8.En
 import seg3102.hikingapp.application.dtos.queries.CancelSignUpDto
 import seg3102.hikingapp.contracts.shared.ScenarioContext
+import seg3102.hikingapp.domain.HikeManagement.HikeStatus
 import seg3102.hikingapp.domain.SignUpandWaitlistManagement.SignUpStatus
+import seg3102.hikingapp.stubs.RecordingSignUpEmailService
 import java.util.UUID
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
+/**
+ * Steps of cancel_sign_up.feature. Steps worded the same as in sign_up_for_hike.feature are in SignUpSteps;
+ * "hike ... has registration deadline ..." and "no promotion email is attempted" are shared with the hike features.
+ */
 class CancelSignUpSteps : En {
 
-    private val f = SignUpFixture()
+    private val f get() = SignUpFixture.current
 
     private val alexSignUpId =
         UUID.fromString("20000000-0000-0000-0000-000000000001")
@@ -19,28 +25,14 @@ class CancelSignUpSteps : En {
     private var selectedSignUpId: UUID? = null
 
     init {
-        Given("the cancellation fixture authenticates subject {string} as hiker {string}") {
-                subject: String, name: String ->
-            f.setupActor(subject, name)
-        }
-
         Given("hike {string} is full with capacity {int} and {int} confirmed sign-ups") {
                 name: String, capacity: Int, confirmed: Int ->
+            // The Background then adds Alex's confirmed sign-up, which fills the hike.
             f.addHike(
                 name = name,
                 capacity = capacity,
                 confirmed = (confirmed - 1).coerceAtLeast(0)
             )
-        }
-
-        Given("hike {string} has registration deadline {string}") {
-                name: String, deadline: String ->
-            require(f.hikeIds.containsKey(name)) {
-                "Hike $name has not been created"
-            }
-            require(deadline == "2026-10-11T12:00:00-04:00") {
-                "Unsupported fixture deadline: $deadline"
-            }
         }
 
         Given("sign-up {string} belongs to {string} and {string} and is CONFIRMED") {
@@ -61,55 +53,50 @@ class CancelSignUpSteps : En {
 
         Given("{string} and {string} are waitlisted for {string} in that order") {
                 firstName: String, secondName: String, hikeName: String ->
-
-            if (firstName !in f.hikerIds) {
-                f.addHiker(firstName, "fixture-${firstName.lowercase()}")
-            }
-
-            if (secondName !in f.hikerIds) {
-                f.addHiker(secondName, "fixture-${secondName.lowercase()}")
-            }
-
-            f.addSignUp(
-                UUID.randomUUID(),
-                firstName,
-                hikeName,
-                SignUpStatus.WAITLISTED,
-                position = 1
-            )
-
-            f.addSignUp(
-                UUID.randomUUID(),
-                secondName,
-                hikeName,
-                SignUpStatus.WAITLISTED,
-                position = 2
-            )
+            f.setWaitlistOrder(hikeId(hikeName), listOf(firstName, secondName))
         }
 
         Given("hike {string} has no waitlisted sign-ups") {
                 hikeName: String ->
             require(
-                f.signUpsFor(requireNotNull(f.hikeIds[hikeName]))
+                f.signUpsFor(hikeId(hikeName))
                     .none { it.status == SignUpStatus.WAITLISTED }
             ) {
                 "Hike $hikeName already has waitlisted sign-ups"
             }
         }
 
+        Given("hike {string} is open with capacity {int} and {int} confirmed sign-ups") { name: String, capacity: Int, confirmed: Int ->
+            f.rebuildHike(hikeId(name), capacity = capacity)
+            f.setConfirmed(hikeId(name), confirmed)
+            assertEquals(HikeStatus.OPEN, f.hikeStatus(hikeId(name)))
+        }
+
+        Given("^hike \"([^\"]*)\" has status \"([^\"]*)\"$") { name: String, status: String ->
+            f.setHikeStatus(hikeId(name), status)
+        }
+
+        Given("the {int} confirmed sign-ups belong to other hikers") { count: Int ->
+            val hikeId = f.currentHikeId()
+            f.setConfirmed(hikeId, count)
+            val alex = f.hikerId("Alex")
+            assertTrue(f.signUpsFor(hikeId).none { it.status == SignUpStatus.CONFIRMED && it.hikerId == alex })
+        }
+
         When("the application command cancelSignUp is invoked with that actor and CancelSignUpDto") {
-            val actor = requireNotNull(f.currentActor) {
-                "No authenticated actor has been configured"
-            }
+            val actor = f.currentActor()
 
             val signUpId = requireNotNull(selectedSignUpId) {
                 "No sign-up ID has been selected"
             }
+            f.hikeIds.keys.forEach { f.applySharedDeadline(it) }
 
+            f.beforeCommand()
             val result = f.cancelApplication.cancelSignUp(
                 actor,
                 CancelSignUpDto(signUpId)
             )
+            f.afterCommand()
 
             ScenarioContext.recordResult(result)
         }
@@ -125,7 +112,7 @@ class CancelSignUpSteps : En {
 
         Then("Bea's existing sign-up becomes CONFIRMED and remains associated with Bea and Ridge") {
             val beaId = f.hikerId("Bea")
-            val hikeId = requireNotNull(f.hikeIds["Ridge"])
+            val hikeId = hikeId("Ridge")
 
             val signUp = assertNotNull(
                 f.signUps.findActiveByHikerAndHike(beaId, hikeId)
@@ -134,16 +121,17 @@ class CancelSignUpSteps : En {
             assertEquals(SignUpStatus.CONFIRMED, signUp.status)
             assertEquals(beaId, signUp.hikerId)
             assertEquals(hikeId, signUp.hikeId)
+            assertTrue(signUp.id in f.beforeState().signUps, "Bea's existing sign-up is promoted, not a new one")
+        }
+
+        Then("^(\\w+)'s original sign-up time is preserved$") { name: String ->
+            val signUp = f.activeSignUp(name, hikeId("Ridge"))
+            assertEquals(f.setupTimes[signUp.id], signUp.signedUpAt)
         }
 
         Then("Cam remains WAITLISTED at position {int}") {
                 position: Int ->
-            val camId = f.hikerId("Cam")
-            val hikeId = requireNotNull(f.hikeIds["Ridge"])
-
-            val signUp = assertNotNull(
-                f.signUps.findActiveByHikerAndHike(camId, hikeId)
-            )
+            val signUp = f.activeSignUp("Cam", hikeId("Ridge"))
 
             assertEquals(SignUpStatus.WAITLISTED, signUp.status)
             assertEquals(position, signUp.waitlistPosition?.position)
@@ -151,46 +139,58 @@ class CancelSignUpSteps : En {
 
         Then("hike {string} remains full with {int} confirmed sign-ups") {
                 hikeName: String, expectedCount: Int ->
-            val hikeId = requireNotNull(f.hikeIds[hikeName])
+            val hikeId = hikeId(hikeName)
 
             assertEquals(expectedCount, f.confirmedCount(hikeId))
+            assertEquals(HikeStatus.FULL, f.hikeStatus(hikeId))
+        }
+
+        Then("an email notifying {word} of promotion is attempted") { name: String ->
             assertEquals(
-                seg3102.hikingapp.domain.HikeManagement.HikeStatus.FULL,
-                f.hikeStatus(hikeId)
+                listOf(RecordingSignUpEmailService.Attempt(RecordingSignUpEmailService.PROMOTION, f.hikerId(name), hikeId("Ridge"))),
+                f.emails.attempts
             )
+        }
+
+        Then("a lifecycle record for hike {string} stores the transition from {string} to {string}") { name: String, from: String, to: String ->
+            SignUpSteps.assertTransition(hikeId(name), from, to)
+        }
+
+        Then("hike {string} has {int} confirmed sign-up and becomes open") { name: String, count: Int ->
+            assertEquals(count, f.confirmedCount(hikeId(name)))
+            assertEquals(HikeStatus.OPEN, f.hikeStatus(hikeId(name)))
+        }
+
+        Then("hike {string} becomes open") { name: String ->
+            assertEquals(HikeStatus.FULL, f.beforeState().hikes[hikeId(name)]?.status)
+            assertEquals(HikeStatus.OPEN, f.hikeStatus(hikeId(name)))
+        }
+
+        Then("hike {string} remains open with {int} confirmed sign-up") { name: String, count: Int ->
+            assertEquals(count, f.confirmedCount(hikeId(name)))
+            assertEquals(HikeStatus.OPEN, f.hikeStatus(hikeId(name)))
+        }
+
+        Then("no waitlisted sign-up is promoted") {
+            f.beforeState().signUps.filterValues { it.status == SignUpStatus.WAITLISTED }.keys.forEach { id ->
+                assertTrue(f.signUps.findById(id)?.status != SignUpStatus.CONFIRMED, "a waitlisted sign-up was promoted")
+            }
+            assertTrue(f.emails.promotions().isEmpty())
+        }
+
+        Then("Bea's sign-up remains CONFIRMED") {
+            assertEquals(SignUpStatus.CONFIRMED, f.activeSignUp("Bea", hikeId("Ridge")).status)
         }
 
         Given("{string} is waitlisted for {string}") { name: String, hikeName: String ->
-            if (name !in f.hikerIds) {
-                f.addHiker(name, "fixture-${name.lowercase()}")
-            }
-
-            val hikeId = requireNotNull(f.hikeIds[hikeName])
-            val nextPosition = f.signUpsFor(hikeId)
-                .mapNotNull { it.waitlistPosition?.position }
-                .maxOrNull()?.plus(1) ?: 1
-
-            f.addSignUp(
-                id = UUID.randomUUID(),
-                hikerName = name,
-                hikeName = hikeName,
-                status = SignUpStatus.WAITLISTED,
-                position = nextPosition
-            )
+            val hikeId = hikeId(hikeName)
+            f.setWaitlistOrder(hikeId, f.waitlistOrder(hikeId) + name)
         }
 
         Given("{string} is first on the waitlist for {string}") { name: String, hikeName: String ->
-            if (name !in f.hikerIds) {
-                f.addHiker(name, "fixture-${name.lowercase()}")
-            }
-
-            f.addSignUp(
-                id = UUID.randomUUID(),
-                hikerName = name,
-                hikeName = hikeName,
-                status = SignUpStatus.WAITLISTED,
-                position = 1
-            )
+            val hikeId = hikeId(hikeName)
+            require(f.waitlistOrder(hikeId).isEmpty()) { "The waitlist of $hikeName is not empty" }
+            f.setWaitlistOrder(hikeId, listOf(name))
         }
 
         Given("Alex's sign-up is WAITLISTED") {
@@ -199,7 +199,7 @@ class CancelSignUpSteps : En {
                 hikerName = "Alex",
                 hikeName = "Ridge",
                 status = SignUpStatus.WAITLISTED,
-                position = 2
+                position = 1
             )
         }
 
@@ -215,32 +215,17 @@ class CancelSignUpSteps : En {
             selectedSignUpId = id
         }
 
-        Given("the cancellation fixture's authenticated session has expired") {
-            val actor = requireNotNull(f.currentActor)
-            f.resolver.expiredSessions.add(actor.subject)
-        }
-
         Then("Alex's sign-up becomes CANCELLED") {
             val signUp = assertNotNull(f.signUps.findById(alexSignUpId))
             assertEquals(SignUpStatus.CANCELLED, signUp.status)
         }
 
         Then("Alex remains CONFIRMED and Bea remains WAITLISTED") {
-            val hikeId = requireNotNull(f.hikeIds["Ridge"])
-
             val alex = assertNotNull(f.signUps.findById(alexSignUpId))
-            val bea = assertNotNull(
-                f.signUps.findActiveByHikerAndHike(f.hikerId("Bea"), hikeId)
-            )
+            val bea = f.activeSignUp("Bea", hikeId("Ridge"))
 
             assertEquals(SignUpStatus.CONFIRMED, alex.status)
             assertEquals(SignUpStatus.WAITLISTED, bea.status)
-        }
-
-        Then("the cancellation records remain unchanged") {
-            val signUp = f.signUps.findById(alexSignUpId)
-            assertNotNull(signUp)
-            assertEquals(SignUpStatus.CONFIRMED, signUp.status)
         }
 
         Then("Alex's sign-up remains CANCELLED") {
@@ -249,11 +234,13 @@ class CancelSignUpSteps : En {
         }
 
         Then("hike {string} remains full") { hikeName: String ->
-            val hikeId = requireNotNull(f.hikeIds[hikeName])
-            assertEquals(
-                seg3102.hikingapp.domain.HikeManagement.HikeStatus.FULL,
-                f.hikeStatus(hikeId)
-            )
+            assertEquals(HikeStatus.FULL, f.hikeStatus(hikeId(hikeName)))
         }
+    }
+
+    private fun hikeId(name: String): UUID {
+        val id = requireNotNull(f.hikeIds[name]) { "Hike $name has not been created" }
+        f.applySharedDeadline(name)
+        return id
     }
 }

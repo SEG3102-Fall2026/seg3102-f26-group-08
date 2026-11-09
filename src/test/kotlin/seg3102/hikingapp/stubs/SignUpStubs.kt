@@ -33,3 +33,37 @@ class InMemorySignUpRepository : SignUpRepository {
         records[signUp.id] = signUp
     }
 }
+
+/**
+ * Records every sign-up email attempt. When failNextAttempt is set, the next attempt is recorded and then throws,
+ * like an unreachable mail server.
+ */
+class RecordingSignUpEmailService : seg3102.hikingapp.application.services.SignUpEmailService {
+    data class Attempt(val kind: String, val hikerId: UUID, val hikeId: UUID, val position: Int? = null)
+
+    val attempts: MutableList<Attempt> = mutableListOf()
+    var failNextAttempt = false
+
+    override fun sendSignUpConfirmation(hikerId: UUID, hikeId: UUID) = record(Attempt(CONFIRMATION, hikerId, hikeId))
+
+    override fun sendWaitlistPosition(hikerId: UUID, hikeId: UUID, position: Int) =
+        record(Attempt(WAITLIST_POSITION, hikerId, hikeId, position))
+
+    override fun sendPromotion(hikerId: UUID, hikeId: UUID) = record(Attempt(PROMOTION, hikerId, hikeId))
+
+    fun promotions(): List<Attempt> = attempts.filter { it.kind == PROMOTION }
+
+    private fun record(attempt: Attempt) {
+        attempts.add(attempt)
+        if (failNextAttempt) {
+            failNextAttempt = false
+            throw IllegalStateException("Injected email failure")
+        }
+    }
+
+    companion object {
+        const val CONFIRMATION = "confirmation"
+        const val WAITLIST_POSITION = "waitlist position"
+        const val PROMOTION = "promotion"
+    }
+}
