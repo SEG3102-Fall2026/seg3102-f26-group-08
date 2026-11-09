@@ -51,7 +51,6 @@ class HikerBaselineSteps : En {
         assertEquals(f.before.events, f.events.emitted); assertEquals(f.before.notifications, f.events.notifications)
     }
     init {
-        // "the application clock is ..." is defined once in contracts/shared/SharedSteps (used by several features).
         Given("invitation code {string} exists and is unused") { code: String -> f.invitations.records[code] = false }
         Given("no hiker has email {string}") { email: String -> assertNull(f.hikers.byEmail(email)) }
         Given("the RegisterHikerDto contains:") { table: DataTable ->

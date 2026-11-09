@@ -8,7 +8,7 @@ Deliverable 2
 Joshua Fong Suk Koon - 300326710 (YongEn0324)
 Alae Kabir - 300357880
 Sonja Jovic- 300360198 (sonja-jovic)
-Ipinoluwa Hezekiah Shobayo - 300381875
+Ipinoluwa Hezekiah Shobayo - 300381875 (ipy06)
 Lina EL Yacoubi - 300350357 (LinaElYacoubi)
 
 Submitted to: Boqi Chen
@@ -910,18 +910,34 @@ sequenceDiagram
 
 ### 5.9 Close Hike
 
+#### Level 1
+
+```mermaid
+sequenceDiagram
+    participant Scheduler
+    participant App as CloseHikeApplication
+    participant Facade as HikeFacade
+    Scheduler->>App: closeHike(dto)
+    App->>Facade: close(hikeId)
+    Facade-->>App: true or false
+```
+
+#### Level 2
+
 ```mermaid
 sequenceDiagram
     participant Scheduler
     participant App as CloseHikeApplication
     participant Facade as HikeFacade
     participant Repo as HikeRepository
+    participant Hike as Hike
     participant Events as DomainEventEmitter
     Scheduler->>App: closeHike(dto)
     App->>Facade: close(hikeId)
     Facade->>Repo: findById(hikeId)
     Repo-->>Facade: Hike
-    Facade->>Facade: close(now, "System")
+    Facade->>Hike: close(now, "System")
+    Hike-->>Facade: true or false
     Facade->>Repo: save(hike)
     Facade->>Events: emit(HikeClosed)
     Facade-->>App: true
@@ -929,24 +945,38 @@ sequenceDiagram
 
 ### 5.10 Cancel Hike
 
+#### Level 1
+
+```mermaid
+sequenceDiagram
+    actor Organizer
+    participant App as CancelHikeApplication
+    participant Facade as HikeFacade
+    Organizer->>App: cancelHike(actor, dto)
+    App->>Facade: cancel(actor, hikeId, reason)
+    Facade-->>App: true or false
+```
+
+#### Level 2
+
 ```mermaid
 sequenceDiagram
     actor Organizer
     participant App as CancelHikeApplication
     participant Facade as HikeFacade
     participant Repo as HikeRepository
-    participant Notifications as NotificationFacade
+    participant Hike as Hike
+    participant Notifications as HikeNotificationService
     participant Events as DomainEventEmitter
     Organizer->>App: cancelHike(actor, dto)
     App->>Facade: cancel(actor, hikeId, reason)
     Facade->>Repo: findById(hikeId)
     Repo-->>Facade: Hike
-    Facade->>Facade: authorize and cancel(reason)
+    Facade->>Facade: authorize actor
+    Facade->>Hike: cancel(now, actor.subject, reason)
+    Hike-->>Facade: true or false
     Facade->>Repo: save(hike)
-    Facade->>Notifications: sendCancellationNotice(hikeId, reason)
-    Notifications->>Notifications: HikeLookup.findById(hikeId)
-    Notifications->>Notifications: find confirmed and waitlisted hikers
-    Notifications->>Notifications: EmailService.sendCancellationNotice(...)
+    Facade->>Notifications: notifyCancellation(hike)
     Facade->>Events: emit(HikeCancelled)
     Facade-->>App: true
 ```

@@ -23,13 +23,16 @@ class HikeFacade(
         val organizerId = organizers.resolve(actor) ?: return null
         val organizer = hikerLookup.findById(organizerId) ?: return null
         val certification = organizer.certification ?: return null
-        organizer.organizerLevel ?: return null
+        val organizerLevel = organizer.organizerLevel ?: return null
+        if (organizerLevel < seg3102.hikingapp.application.dtos.queries.SkillLevel.ADVANCED) return null
         val start = info.startTime.atZone(ZoneId.of("America/Toronto"))
         val deadline = info.registrationDeadline.atZone(ZoneId.of("America/Toronto"))
         val now = ZonedDateTime.now(clock).withZoneSameInstant(start.zone)
         if (!certification.isValidOn(start.toLocalDate())) return null
         if (!trails.allowsHike(info.trailId, start.toLocalDate())) return null
-        if (start.isBefore(now) || deadline.isBefore(now) || deadline.isBefore(start.minusDays(14))) return null
+        if (start.isBefore(now) || deadline.isBefore(now) || deadline.isAfter(start) ||
+            deadline.isBefore(start.minusDays(14))
+        ) return null
         val hike = factory.create(info, organizerId, start, deadline, now)
         hikes.save(hike)
         events.emit(HikeCreated(hike.id, organizerId, info.trailId, now))
