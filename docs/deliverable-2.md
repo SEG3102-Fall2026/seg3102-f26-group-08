@@ -5,7 +5,7 @@ SEG 3102 - Software Design and Architecture - Fall 2026
 Deliverable 2 
 
 ## Team 8
-Joshua Fong Suk Koon - 300326710
+Joshua Fong Suk Koon - 300326710 (YongEn0324)
 Alae Kabir - 300357880
 Sonja Jovic- 300360198 (sonja-jovic)
 Ipinoluwa Hezekiah Shobayo - 300381875
@@ -1028,11 +1028,13 @@ sequenceDiagram
 
 ## 6. AI Assistance Declaration
 
-Lina : I used OpenAI Codex to help write the Kotlin code for Register Hiker and Update Personal Information. I asked it to follow our existing contracts, reuse the shared Hiker model and update the Cucumber steps and test stubs. I also asked it to add checks that the results match the contracts, such as creating a hiker after valid registration and keeping protected information unchanged during a profile update. I verified the code by running hikerContracts in my terminal: all 23 scenarios passed
+Lina : I used OpenAI Codex (GPT-6.1 Sol) to help write the Kotlin code for Register Hiker and Update Personal Information. I asked it to follow our existing contracts, reuse the shared Hiker model and update the Cucumber steps and test stubs. I also asked it to add checks that the results match the contracts, such as creating a hiker after valid registration and keeping protected information unchanged during a profile update. I verified the code by running hikerContracts in my terminal: all 23 scenarios passed
 
 Ipinoluwa Hezekiah Shobayo: I used the Copilot GPT 5.6 to help generate and organize the Kotlin implementation for the Hike Management domain. I asked it to follow the existing project structure and contracts, and to implement the Hike aggregate, lifecycle records, repositories, factory, facade, domain events, and application services for Create Hike, Close Hike, and Cancel Hike. I reviewed the generated code, corrected compilation issues, and verified the implementation with `./gradlew compileKotlin test --tests 'seg3102.hikingapp.domain.HikeManagement.HikeTest'`, which completed successfully. The full Cucumber suite still requires the remaining step definitions for the Create Hike, Close Hike, and Cancel Hike contracts.
 
 Joshua Fong Suk Koon: I used Claude Code (Claude Opus 5.5, Anthropic) to help implement Send Hike Reminder from my Level 1 and Level 2 sequence diagrams. I asked it to write the Notifications domain classes (HikeReminder, ReminderInfo, the lookup, repository and factory interfaces, the HikeReminderSent event and NotificationFacade), the EmailService interface, SendHikeReminderApplication, the test stubs and the Cucumber step definitions for `send_hike_reminder.feature`. I also asked it to move the "application clock" and "command returns true/false" steps into shared step definitions so that every feature can use them, which required small changes to the hiker step files. It wrote one Section 3 bullet describing implementation behaviour (exact 24-hour check, missing hike or trail, failed emails). I created the sequence diagrams myself; I also asked Claude to review them, and it pointed out inconsistencies with the contract and with teammates' diagrams in the form of questions, which I then resolved myself. I verified the result by checking the code against my diagrams and running `./gradlew test`: all 5 Send Hike Reminder scenarios pass, and the existing hiker, administration and browsing contracts still pass.
+
+Alae Kabir: I used OpenAI ChatGPT (GPT-6) to help implement the Sign-Up and Waitlist Management functionality in Kotlin. I asked it to follow the existing project structure and contracts, and help implement the SignUp domain classes, repository, SignUpLookup interface, SignUpFacade, CancelSignUpFacade, and application classes. I also used it to implement membership and eligibility checks, confirmed registrations, waitlist management, cancellations, and automatic promotion of waitlisted hikers. I reviewed the generated code, resolved compilation issues, and verified the implementation using `.\gradlew.bat compileKotlin`, which completed successfully.
 
 ## 7. References
 
@@ -1048,4 +1050,4 @@ Joshua Fong Suk Koon: I used Claude Code (Claude Opus 5.5, Anthropic) to help im
 10. Mermaid documentation (class and sequence diagrams): <https://mermaid.js.org/>
 11. GitHub Actions documentation (manually triggered workflows): <https://docs.github.com/en/actions>
 12. Guidelines for declaring the use of LLMs in software engineering: <https://llm-guidelines.org/guidelines/declare-usage/>
-13. Generative AI tools named in Section 6: Claude Code <https://claude.com/claude-code>, OpenAI Codex <https://openai.com/codex/>, GitHub Copilot <https://github.com/features/copilot>
+13. Generative AI tools named in Section 6: Claude Code <https://claude.com/claude-code>, OpenAI Codex <https://openai.com/codex/>, OpenAI ChatGPT <https://chatgpt.com/>, GitHub Copilot <https://github.com/features/copilot>
