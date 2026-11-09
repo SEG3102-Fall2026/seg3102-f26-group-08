@@ -204,16 +204,15 @@ class CancelSignUpSteps : En {
         }
 
         Given("Alex's sign-up is already CANCELLED") {
-            f.addSignUp(
-                id = alexSignUpId,
-                hikerName = "Alex",
-                hikeName = "Ridge",
-                status = SignUpStatus.CANCELLED
-            )
+            val signUp = assertNotNull(f.signUps.findById(alexSignUpId))
+            signUp.cancel()
+            f.signUps.save(signUp)
         }
 
         Given("sign-up {string} does not exist") { signUpId: String ->
-            selectedSignUpId = UUID.fromString(signUpId)
+            val id = UUID.fromString(signUpId)
+            f.signUps.records.remove(id)
+            selectedSignUpId = id
         }
 
         Given("the cancellation fixture's authenticated session has expired") {
@@ -236,6 +235,25 @@ class CancelSignUpSteps : En {
 
             assertEquals(SignUpStatus.CONFIRMED, alex.status)
             assertEquals(SignUpStatus.WAITLISTED, bea.status)
+        }
+
+        Then("the cancellation records remain unchanged") {
+            val signUp = f.signUps.findById(alexSignUpId)
+            assertNotNull(signUp)
+            assertEquals(SignUpStatus.CONFIRMED, signUp.status)
+        }
+
+        Then("Alex's sign-up remains CANCELLED") {
+            val signUp = assertNotNull(f.signUps.findById(alexSignUpId))
+            assertEquals(SignUpStatus.CANCELLED, signUp.status)
+        }
+
+        Then("hike {string} remains full") { hikeName: String ->
+            val hikeId = requireNotNull(f.hikeIds[hikeName])
+            assertEquals(
+                seg3102.hikingapp.domain.HikeManagement.HikeStatus.FULL,
+                f.hikeStatus(hikeId)
+            )
         }
     }
 }
