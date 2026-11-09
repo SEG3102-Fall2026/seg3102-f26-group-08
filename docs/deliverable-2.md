@@ -6,7 +6,7 @@ Deliverable 2
 
 ## Team 8
 Joshua Fong Suk Koon - 300326710 (YongEn0324)
-Alae Kabir - 300357880
+Alae Kabir - 300357880 (AlaeKabir)
 Sonja Jovic- 300360198 (sonja-jovic)
 Ipinoluwa Hezekiah Shobayo - 300381875 (ipy06)
 Lina EL Yacoubi - 300350357 (LinaElYacoubi)
@@ -27,7 +27,7 @@ This document presents the domain design and implementation approach for the Cai
 | Sonja Jovic                | **Section 5 + Code:** Update Membership Status; Record Leader Certification; Browse Hikes<br><br>**Section 4:** TrailCatalog, Reporting, WeatherForecasting |
 | Ipinoluwa Hezekiah Shobayo | **Section 5 + Code:** Create Hike; Close Hike; Cancel Hike<br><br>**Section 4:** SignUpandWaitlistManagement, NotificationsandReminders, HikeManagement |
 | Alae Kabir                 | **Section 5 + Code:** Sign Up for Hike; Cancel Sign-Up<br><br>**Section 4:** HikeDiscoveryandMatching, AuthenticationandAuthorization |
-| Joshua Fong Suk Koon       | **Section 5 + Code:** Send Hike Reminder<br><br>**Section 6 + 7:** AI Declaration + References<br>**Bonus:** Continuous Integration<br>Ensure all contracts pass together using ./gradlew test |
+| Joshua Fong Suk Koon       | **Section 5 + Code:** Send Hike Reminder<br><br>**Section 6 + 7:** AI Declaration + References<br>**Code:** Completed Sign Up for Hike and Cancel Sign-Up steps and stubs; fixed shared-step conflicts<br>**Bonus:** Continuous Integration<br>Ensure all contracts pass together using ./gradlew test |
 | Everyone                   | **Section 3:** Assumptions |
 
 ## 3. Assumptions and Design Choices
@@ -59,6 +59,16 @@ This document presents the domain design and implementation approach for the Cai
 - NotificationFacade is split into prepareHikeReminder and recordReminder. The emails are sent in the application layer, between the two calls. prepareHikeReminder does the checks and returns who to email and with what warning, or null if the reminder can’t be sent. recordReminder then saves the result for each hiker after their email is attempted.
 
 - Duplicate check. If any reminder is already recorded for a hike, existsForHike returns true and the command returns false. A failed attempt also counts, so the reminder is never sent a second time for the same hike.
+
+- Sign-up emails are sent by the application layer. This works the same way as the reminder: the domain saves the sign-up first, then SignUpForHikeApplication sends either a confirmation email or a waitlist-position email through SignUpEmailService. If the email fails, the sign-up is still kept and the failure is logged. A failed email is a delivery problem, not a reason to undo a valid sign-up.
+
+- Only the hike’s own organizer is rejected. An organizer is already responsible for the hike they lead, so signing up for it would take a spot from someone else and count them twice. On someone else’s hike they are just a normal hiker, so there is no reason to block them.
+
+- Waitlist positions shift up. Positions have to stay in order with no gaps (1, 2, 3, …). That way, “first on the waitlist” always means position 1, and promotion on cancel picks the right person. Without the shift, someone at position 3 could end up first in line while still showing as 3.
+
+- A completed hike means closed and past its start date. HikeStatus has no COMPLETED value. A hike that is closed and has already started is effectively over, since nobody can sign up or cancel any more. So this is a reasonable assumption that doesn’t need a new status value.
+
+- Promotion on cancel. When a confirmed hiker cancels and the hike was full, a spot opens up. The first person on the waitlist becomes CONFIRMED and the remaining positions shift up. That person keeps their original sign-up time, because they did sign up at that time and it keeps the history accurate. They get an email so they know they now have a spot.
 
 ## 4. Domain Models (Class Diagrams)
 
@@ -1062,9 +1072,18 @@ Lina : I used OpenAI Codex (GPT-6.1 Sol) to help write the Kotlin code for Regis
 
 Ipinoluwa Hezekiah Shobayo: I used the Copilot GPT 5.6 to help generate and organize the Kotlin implementation for the Hike Management domain. I asked it to follow the existing project structure and contracts, and to implement the Hike aggregate, lifecycle records, repositories, factory, facade, domain events, and application services for Create Hike, Close Hike, and Cancel Hike. I reviewed the generated code, corrected compilation issues, and verified the implementation with `./gradlew compileKotlin test --tests 'seg3102.hikingapp.domain.HikeManagement.HikeTest'`, which completed successfully. The full Cucumber suite still requires the remaining step definitions for the Create Hike, Close Hike, and Cancel Hike contracts.
 
-Joshua Fong Suk Koon: I used Claude Code (Claude Opus 5.5, Anthropic) to help implement Send Hike Reminder from my Level 1 and Level 2 sequence diagrams. I asked it to write the Notifications domain classes (HikeReminder, ReminderInfo, the lookup, repository and factory interfaces, the HikeReminderSent event and NotificationFacade), the EmailService interface, SendHikeReminderApplication, the test stubs and the Cucumber step definitions for `send_hike_reminder.feature`. I also asked it to move the "application clock" and "command returns true/false" steps into shared step definitions so that every feature can use them, which required small changes to the hiker step files. It wrote one Section 3 bullet describing implementation behaviour (exact 24-hour check, missing hike or trail, failed emails). I created the sequence diagrams myself; I also asked Claude to review them, and it pointed out inconsistencies with the contract and with teammates' diagrams in the form of questions, which I then resolved myself. I verified the result by checking the code against my diagrams and running `./gradlew test`: all 5 Send Hike Reminder scenarios pass, and the existing hiker, administration and browsing contracts still pass.
+Joshua Fong Suk Koon: I used Claude Code (Claude Opus 5.5, Anthropic) to write the code for Send Hike Reminder from my sequence diagrams: the Notifications domain classes, EmailService, SendHikeReminderApplication, the stubs and the Cucumber steps. It also moved the clock and true/false steps into shared steps and wrote one Section 3 bullet on reminder behaviour. After merging Alae's branch, I used it to finish the Sign Up for Hike and Cancel Sign-Up code (steps, stubs, SignUpEmailService and facade fixes) and to fix shared-step conflicts that broke one Cancel Hike scenario. I made all my diagrams myself; Claude only pointed out inconsistencies as questions for the code, and I made every change. All 144 tests pass locally and in the linked CI run.
 
 Alae Kabir: I used OpenAI ChatGPT (GPT-6) to help implement the Sign-Up and Waitlist Management functionality in Kotlin. I asked it to follow the existing project structure and contracts, and help implement the SignUp domain classes, repository, SignUpLookup interface, SignUpFacade, CancelSignUpFacade, and application classes. I also used it to implement membership and eligibility checks, confirmed registrations, waitlist management, cancellations, and automatic promotion of waitlisted hikers. I reviewed the generated code, resolved compilation issues, and verified the implementation using `.\gradlew.bat compileKotlin`, which completed successfully.
+
+Sonja Jovic: I used Claude (Claude Sonnet 4.6, Anthropic) only to help write the Kotlin code for Update Hiker Membership Status, Record Leader Certification and Browse Hikes. I asked it to follow the existing project structure and contracts, and to implement the domain classes for Hike Discovery and Matching, Trail Catalog, Reporting and Weather Forecasting, the administration additions to the Hiker module, the application classes, the test stubs and the Cucumber step definitions for the administration and browsing features. I created the class diagrams for 4.5, 4.6 and 4.9 and the Level 1 and Level 2 sequence diagrams for 5.3, 5.4 and 5.5 myself, without AI. I reviewed the generated code against my diagrams and the contracts, and verified it by running `./gradlew test`.
+
+## Bonus: Continuous Integration
+
+The `Contracts` workflow in `.github/workflows/contracts.yml` is triggered manually (`workflow_dispatch`) and has a 15-minute timeout. It runs on `ubuntu-latest` with JDK 21, runs all Cucumber contracts with `./gradlew test`, and uploads the test reports as an artifact.
+
+- First run (failing, before all use cases were implemented): <https://github.com/SEG3102-Fall2026/seg3102-f26-group-08/actions/runs/41703461923>
+- Latest run (all contracts passing, 144 tests on `main`): <https://github.com/SEG3102-Fall2026/seg3102-f26-group-08/actions/runs/42559003571>
 
 ## 7. References
 
@@ -1080,4 +1099,4 @@ Alae Kabir: I used OpenAI ChatGPT (GPT-6) to help implement the Sign-Up and Wait
 10. Mermaid documentation (class and sequence diagrams): <https://mermaid.js.org/>
 11. GitHub Actions documentation (manually triggered workflows): <https://docs.github.com/en/actions>
 12. Guidelines for declaring the use of LLMs in software engineering: <https://llm-guidelines.org/guidelines/declare-usage/>
-13. Generative AI tools named in Section 6: Claude Code <https://claude.com/claude-code>, OpenAI Codex <https://openai.com/codex/>, OpenAI ChatGPT <https://chatgpt.com/>, GitHub Copilot <https://github.com/features/copilot>
+13. Generative AI tools named in Section 6: Claude Code <https://claude.com/claude-code>, Claude <https://claude.ai>, OpenAI Codex <https://openai.com/codex/>, OpenAI ChatGPT <https://chatgpt.com/>, GitHub Copilot <https://github.com/features/copilot>
