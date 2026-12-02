@@ -57,3 +57,20 @@ Feature: createHike creates a validated hiking event
     When the application command createHike is invoked with that actor and CreateHikeDto
     Then the command returns null
     And no hike is created
+
+  Scenario: Create a hike with a meeting point
+    Given the CreateHikeDto meeting point is latitude 45.4655 and longitude -75.809
+    When the application command createHike is invoked with that actor and CreateHikeDto
+    Then the command returns a new hike identifier
+    And the hike meeting point is latitude 45.4655 and longitude -75.809
+
+  Scenario: Create a hike without a meeting point
+    When the application command createHike is invoked with that actor and CreateHikeDto
+    Then the command returns a new hike identifier
+    And the hike has no meeting point of its own
+
+  Scenario: Reject a meeting point with invalid coordinates
+    Given the CreateHikeDto meeting point is latitude 95.0 and longitude -75.809
+    When the application command createHike is invoked with that actor and CreateHikeDto
+    Then the command returns null
+    And no hike is created

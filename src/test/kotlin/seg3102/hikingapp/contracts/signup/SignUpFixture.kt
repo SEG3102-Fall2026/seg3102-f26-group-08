@@ -73,6 +73,8 @@ class SignUpFixture {
         override fun save(hike: Hike) {
             hikeRecords[hike.id] = hike
         }
+
+        override fun findAll(): List<Hike> = hikeRecords.values.toList()
     }
 
     private val hikeFactory = object : HikeFactory {
@@ -81,7 +83,8 @@ class SignUpFixture {
             organizerId: UUID,
             startTime: ZonedDateTime,
             registrationDeadline: ZonedDateTime,
-            createdAt: ZonedDateTime
+            createdAt: ZonedDateTime,
+            meetingPoint: seg3102.hikingapp.domain.HikeManagement.MeetingPoint?
         ): Hike {
             throw UnsupportedOperationException("Hike creation is not used in sign-up contracts")
         }

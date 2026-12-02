@@ -10,6 +10,12 @@ import java.util.UUID
 interface HikeRepository {
     fun findById(id: UUID): Hike?
     fun save(hike: Hike)
+
+    /** Every hike, used by the administrator's cancel view. */
+    fun findAll(): List<Hike>
+
+    /** Hikes led by one organizer, used by "My organized hikes". */
+    fun findByOrganizer(organizerId: UUID): List<Hike> = findAll().filter { it.organizerId == organizerId }
 }
 
 interface HikeFactory {
@@ -18,7 +24,8 @@ interface HikeFactory {
         organizerId: UUID,
         startTime: ZonedDateTime,
         registrationDeadline: ZonedDateTime,
-        createdAt: ZonedDateTime
+        createdAt: ZonedDateTime,
+        meetingPoint: MeetingPoint? = null
     ): Hike
 }
 

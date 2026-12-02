@@ -11,8 +11,12 @@ data class CreateHikeDto(
     val startTime: LocalDateTime,
     val expectedDurationMinutes: Int,
     val registrationDeadline: LocalDateTime,
-    val capacity: Int
+    val capacity: Int,
+    /** Bonus: hiking map. Optional; when absent the trail's starting point is the meeting point. */
+    val meetingPoint: MeetingPointDto? = null
 )
+
+data class MeetingPointDto(val latitude: Double, val longitude: Double)
 
 data class CancelHikeDto(
     val hikeId: UUID,

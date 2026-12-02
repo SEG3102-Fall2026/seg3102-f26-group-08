@@ -48,3 +48,16 @@ class HikeTest {
         assertEquals("Unsafe trail conditions", hike.lifecycleRecords.last().reason)
     }
 }
+
+class MeetingPointTest {
+    @Test
+    fun `valid coordinates create a meeting point`() {
+        assertEquals(MeetingPoint(45.4655, -75.809), MeetingPoint.of(45.4655, -75.809))
+    }
+
+    @Test
+    fun `out of range coordinates are rejected`() {
+        kotlin.test.assertNull(MeetingPoint.of(95.0, -75.809))
+        kotlin.test.assertNull(MeetingPoint.of(45.0, -181.0))
+    }
+}
