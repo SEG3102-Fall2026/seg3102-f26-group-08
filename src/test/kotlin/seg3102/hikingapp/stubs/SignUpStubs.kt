@@ -51,6 +51,9 @@ class RecordingSignUpEmailService : seg3102.hikingapp.application.services.SignU
 
     override fun sendPromotion(hikerId: UUID, hikeId: UUID) = record(Attempt(PROMOTION, hikerId, hikeId))
 
+    override fun sendHikeCancellation(hikerId: UUID, hikeId: UUID, reason: String) =
+        record(Attempt(HIKE_CANCELLATION, hikerId, hikeId))
+
     fun promotions(): List<Attempt> = attempts.filter { it.kind == PROMOTION }
 
     private fun record(attempt: Attempt) {
@@ -65,5 +68,6 @@ class RecordingSignUpEmailService : seg3102.hikingapp.application.services.SignU
         const val CONFIRMATION = "confirmation"
         const val WAITLIST_POSITION = "waitlist position"
         const val PROMOTION = "promotion"
+        const val HIKE_CANCELLATION = "hike cancellation"
     }
 }

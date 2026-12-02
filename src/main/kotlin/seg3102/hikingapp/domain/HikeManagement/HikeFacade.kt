@@ -33,7 +33,8 @@ class HikeFacade(
         if (start.isBefore(now) || deadline.isBefore(now) || deadline.isAfter(start) ||
             deadline.isBefore(start.minusDays(14))
         ) return null
-        val hike = factory.create(info, organizerId, start, deadline, now)
+        val meetingPoint = info.meetingPoint?.let { MeetingPoint.of(it.latitude, it.longitude) ?: return null }
+        val hike = factory.create(info, organizerId, start, deadline, now, meetingPoint)
         hikes.save(hike)
         events.emit(HikeCreated(hike.id, organizerId, info.trailId, now))
         return hike.id
@@ -64,6 +65,16 @@ class HikeFacade(
     fun findById(hikeId: UUID): Hike? {
         return hikes.findById(hikeId)
     }
+
+    /** Hikes led by the organizer behind [actor]; empty when the actor is not an organizer. */
+    fun organizedBy(actor: AuthenticatedActor): List<Hike> {
+        val organizerId = organizers.resolve(actor) ?: return emptyList()
+        return hikes.findByOrganizer(organizerId).sortedBy { it.startTime }
+    }
+
+    /** Every hike, for administrators only; null for anyone else. */
+    fun allHikes(actor: AuthenticatedActor): List<Hike>? =
+        if (administrators(actor)) hikes.findAll().sortedBy { it.startTime } else null
 
     fun markFull(hikeId: UUID, performer: String): Boolean {
         val hike = hikes.findById(hikeId) ?: return false

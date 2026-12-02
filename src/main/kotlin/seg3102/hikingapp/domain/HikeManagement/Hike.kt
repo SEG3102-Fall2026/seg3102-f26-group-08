@@ -24,7 +24,9 @@ class Hike(
     val expectedDurationMinutes: Int,
     val registrationDeadline: ZonedDateTime,
     val capacity: Int,
-    initialLifecycle: List<HikeLifecycleRecord> = emptyList()
+    initialLifecycle: List<HikeLifecycleRecord> = emptyList(),
+    /** Bonus: hiking map. Null for hikes created without one; the trail's starting point is used instead. */
+    val meetingPoint: MeetingPoint? = null
 ) {
     var status: HikeStatus = HikeStatus.OPEN
         private set

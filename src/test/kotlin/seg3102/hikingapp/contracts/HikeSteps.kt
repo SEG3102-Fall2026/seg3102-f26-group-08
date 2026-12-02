@@ -32,6 +32,7 @@ class HikeSteps : En {
     private var capacity = 12
     private var trail = trailId("Ridge")
     private var reason = "Unsafe trail conditions"
+    private var meetingPoint: MeetingPointDto? = null
     private var result: Any? = null
     private var notifications = 0
 
@@ -78,6 +79,13 @@ class HikeSteps : En {
         }
         Given("the CreateHikeDto describes a hike on {string}") { hikeStart: String -> start = parse(hikeStart) }
         Given("the CreateHikeDto deadline is {string}") { due: String -> deadline = parse(due) }
+        Given("the CreateHikeDto meeting point is latitude {double} and longitude {double}") { lat: Double, lon: Double ->
+            meetingPoint = MeetingPointDto(lat, lon)
+        }
+        Then("the hike meeting point is latitude {double} and longitude {double}") { lat: Double, lon: Double ->
+            assertEquals(MeetingPoint(lat, lon), lastHike().meetingPoint)
+        }
+        Then("the hike has no meeting point of its own") { assertNull(lastHike().meetingPoint) }
 
         When("the application command createHike is invoked with that actor and CreateHikeDto") {
             syncShared()
@@ -194,7 +202,7 @@ class HikeSteps : En {
         }
     }
 
-    private fun createDto() = CreateHikeDto("Ridge", "A Ridge hike", trail, start.toLocalDateTime(), 180, deadline.toLocalDateTime(), capacity)
+    private fun createDto() = CreateHikeDto("Ridge", "A Ridge hike", trail, start.toLocalDateTime(), 180, deadline.toLocalDateTime(), capacity, meetingPoint)
 
     private fun seed(name: String, status: HikeStatus) {
         val id = hikeId(name)
@@ -223,7 +231,7 @@ class HikeSteps : En {
         )
 
     private fun copyHike(h: Hike, organizerId: UUID) =
-        Hike(h.id, h.title, h.description, h.trailId, organizerId, h.startTime, h.expectedDurationMinutes, h.registrationDeadline, h.capacity, h.lifecycleRecords)
+        Hike(h.id, h.title, h.description, h.trailId, organizerId, h.startTime, h.expectedDurationMinutes, h.registrationDeadline, h.capacity, h.lifecycleRecords, h.meetingPoint)
 
     private fun lastHike(): Hike = hikes.records.values.last()
     private fun requireHike(name: String): Hike = requireNotNull(hikes.findById(hikeId(name)))

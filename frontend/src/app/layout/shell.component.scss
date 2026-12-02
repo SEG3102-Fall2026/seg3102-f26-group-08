@@ -1,0 +1,134 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+
+  &:focus {
+    left: var(--space-4);
+    top: var(--space-2);
+    z-index: 1000;
+    background: var(--color-surface);
+    padding: var(--space-2) var(--space-3);
+  }
+}
+
+.topbar {
+  background: var(--color-primary);
+  color: #fff;
+  position: sticky;
+  top: 0;
+  z-index: 500;
+
+  .inner {
+    max-width: var(--content-width);
+    margin: 0 auto;
+    padding: 0 var(--space-4);
+    min-height: 60px;
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+  }
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.1rem;
+  text-decoration: none;
+}
+
+nav {
+  flex: 1;
+
+  ul {
+    display: flex;
+    gap: var(--space-1);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex-wrap: wrap;
+  }
+
+  a {
+    display: block;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    color: #e7f1e8;
+    text-decoration: none;
+    font-weight: 500;
+
+    &:hover {
+      background: rgb(255 255 255 / 12%);
+      color: #fff;
+    }
+
+    &.active {
+      background: rgb(255 255 255 / 20%);
+      color: #fff;
+    }
+  }
+}
+
+.menu-toggle {
+  display: none;
+  margin-left: auto;
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--content-width);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4);
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  max-width: var(--content-width);
+  width: 100%;
+  margin: 0 auto;
+  padding: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 860px) {
+  .menu-toggle {
+    display: inline-flex;
+  }
+
+  nav {
+    display: none;
+    flex-basis: 100%;
+    order: 3;
+
+    &.open {
+      display: block;
+    }
+
+    ul {
+      flex-direction: column;
+      padding-bottom: var(--space-3);
+    }
+  }
+
+  .account {
+    order: 2;
+  }
+}

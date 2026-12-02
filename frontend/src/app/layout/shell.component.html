@@ -1,0 +1,38 @@
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="inner">
+    <a routerLink="/" class="brand" aria-label="Cairn Hiking Club, home">
+      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+        <path d="M3 20h18L14.5 7l-3.5 6-2-3z" fill="currentColor" />
+      </svg>
+      <span>Cairn Hiking Club</span>
+    </a>
+
+    <button type="button" class="menu-toggle btn btn-sm" (click)="menuOpen.set(!menuOpen())"
+            [attr.aria-expanded]="menuOpen()" aria-controls="main-nav">
+      Menu
+    </button>
+
+    <nav id="main-nav" aria-label="Main" [class.open]="menuOpen()">
+      <ul>
+        @for (item of navItems(); track item.path) {
+          <li>
+            <a [routerLink]="item.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: !!item.exact }">{{ item.label }}</a>
+          </li>
+        }
+      </ul>
+    </nav>
+
+    <app-account-menu class="account" />
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <router-outlet />
+</main>
+
+<footer class="footer">
+  <span>Cairn Hiking Club · CAR-HMS</span>
+  <span>Map data &copy; OpenStreetMap contributors</span>
+</footer>

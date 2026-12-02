@@ -15,4 +15,7 @@ interface SignUpEmailService {
 
     /** Tells [hikerId] that their waitlisted sign-up for [hikeId] was promoted to confirmed. */
     fun sendPromotion(hikerId: UUID, hikeId: UUID)
+
+    /** Tells [hikerId] that [hikeId] was cancelled by its organizer or an administrator, with the [reason]. */
+    fun sendHikeCancellation(hikerId: UUID, hikeId: UUID, reason: String)
 }
