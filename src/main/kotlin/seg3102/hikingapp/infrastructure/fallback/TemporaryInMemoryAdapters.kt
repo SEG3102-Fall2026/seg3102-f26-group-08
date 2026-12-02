@@ -30,6 +30,7 @@ import seg3102.hikingapp.domain.TrailCatalog.RoutePoint
 import seg3102.hikingapp.domain.TrailCatalog.Trail
 import seg3102.hikingapp.domain.TrailCatalog.TrailFactory
 import seg3102.hikingapp.domain.TrailCatalog.TrailRepository
+import seg3102.hikingapp.infrastructure.registration.TemporaryRegistrationStore
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZonedDateTime
@@ -70,11 +71,32 @@ class TemporaryInMemoryAdapters {
 
     @Bean
     @ConditionalOnMissingBean
-    fun fallbackHikerRepository(clock: Clock): HikerRepository = object : HikerRepository {
-        private val hikers = ConcurrentHashMap(SampleData.hikers(clock).associateBy { it.id })
-        override fun findById(id: UUID): Hiker? = hikers[id]
-        override fun findByEmail(email: String): Hiker? = hikers.values.find { it.email.equals(email, ignoreCase = true) }
-        override fun save(hiker: Hiker) { hikers[hiker.id] = hiker }
+    fun fallbackHikerRepository(
+        clock: Clock,
+        store: TemporaryRegistrationStore
+    ): HikerRepository {
+        SampleData.hikers(clock).forEach { hiker ->
+            store.hikers.putIfAbsent(hiker.id, hiker)
+        }
+
+        return object : HikerRepository {
+            override fun findById(id: UUID): Hiker? =
+                store.hikers[id]
+
+            override fun findByEmail(email: String): Hiker? =
+                store.hikers.values.find {
+                    it.email.equals(email, ignoreCase = true)
+                }
+
+            override fun existsByEmail(email: String): Boolean =
+                store.hikers.values.any {
+                    it.email.equals(email, ignoreCase = true)
+                }
+
+            override fun save(hiker: Hiker) {
+                store.hikers[hiker.id] = hiker
+            }
+        }
     }
 
     @Bean

@@ -1,0 +1,143 @@
+
+<app-page-header
+  title="Create your hiker account"
+  subtitle="Join Cairn Hiking Club and start exploring local trails."
+/>
+
+@if (serverError()) {
+<app-alert kind="error">
+  {{ serverError() }}
+</app-alert>
+}
+
+<form [formGroup]="form" (ngSubmit)="submit()" class="form-card" novalidate>
+  <h2>Account information</h2>
+
+  <div class="field">
+    <label for="invitationCode">Invitation code *</label>
+    <input id="invitationCode" type="text" formControlName="invitationCode" />
+    @if (showError('invitationCode')) {
+    <small class="error">Invitation code is required.</small>
+    }
+  </div>
+
+  <div class="field">
+    <label for="names">Full name *</label>
+    <input id="names" type="text" formControlName="names" autocomplete="name" />
+    @if (showError('names')) {
+    <small class="error">Full name is required.</small>
+    }
+  </div>
+
+  <div class="field">
+    <label for="email">Email *</label>
+    <input id="email" type="email" formControlName="email" autocomplete="email" />
+    @if (showError('email')) {
+    <small class="error">Enter a valid email address.</small>
+    }
+  </div>
+
+  <div class="field">
+    <label for="password">Password *</label>
+    <input id="password" type="password" formControlName="password" autocomplete="new-password" />
+    @if (showError('password')) {
+    <small class="error">Password must contain at least 8 characters.</small>
+    }
+  </div>
+
+  <h2>Personal information</h2>
+
+  <div class="field">
+    <label for="phone">Phone number *</label>
+    <input id="phone" type="tel" formControlName="phone" autocomplete="tel" />
+    @if (showError('phone')) {
+    <small class="error">Phone number is required.</small>
+    }
+  </div>
+
+  <div class="field">
+    <label for="homeAddress">Home address *</label>
+    <input id="homeAddress" type="text" formControlName="homeAddress" autocomplete="street-address" />
+    @if (showError('homeAddress')) {
+    <small class="error">Home address is required.</small>
+    }
+  </div>
+
+  <div class="field">
+    <label for="dateOfBirth">Date of birth *</label>
+    <input id="dateOfBirth" type="date" formControlName="dateOfBirth" />
+    @if (showError('dateOfBirth')) {
+    <small class="error">Date of birth is required.</small>
+    }
+  </div>
+
+  <h2>Emergency contact</h2>
+
+  <div class="field">
+    <label for="emergencyContactName">Emergency contact name *</label>
+    <input id="emergencyContactName" type="text" formControlName="emergencyContactName" />
+    @if (showError('emergencyContactName')) {
+    <small class="error">Emergency contact name is required.</small>
+    }
+  </div>
+
+  <div class="field">
+    <label for="emergencyContactPhone">Emergency contact phone *</label>
+    <input id="emergencyContactPhone" type="tel" formControlName="emergencyContactPhone" />
+    @if (showError('emergencyContactPhone')) {
+    <small class="error">Emergency contact phone is required.</small>
+    }
+  </div>
+
+  <h2>Hiking experience</h2>
+
+  <div class="field">
+    <label for="skillLevel">Skill level *</label>
+    <select id="skillLevel" formControlName="skillLevel">
+      @for (level of skillLevels; track level) {
+      <option [value]="level">{{ level }}</option>
+      }
+    </select>
+  </div>
+
+  <h2>Waiver</h2>
+
+  <label class="checkbox-field">
+    <input type="checkbox" formControlName="waiverAccepted" />
+    I accept the hiking club waiver. *
+  </label>
+
+  @if (showError('waiverAccepted')) {
+  <small class="error">You must accept the waiver to register.</small>
+  }
+
+  @if (isMinor()) {
+  <h2>Guardian information</h2>
+
+  <div class="field">
+    <label for="guardianName">Guardian name *</label>
+    <input id="guardianName" type="text" formControlName="guardianName" />
+    @if (showError('guardianName')) {
+    <small class="error">Guardian name is required.</small>
+    }
+  </div>
+
+  <label class="checkbox-field">
+    <input type="checkbox" formControlName="guardianWaiverAccepted" />
+    My guardian accepts the waiver on my behalf. *
+  </label>
+
+  @if (showError('guardianWaiverAccepted')) {
+  <small class="error">Guardian waiver acceptance is required.</small>
+  }
+  }
+
+  <button type="submit" [disabled]="submitting()">
+    {{ submitting() ? 'Registering...' : 'Create account' }}
+  </button>
+
+  <p>
+    Already have an account?
+    <a routerLink="/login">Sign in</a>
+  </p>
+</form>
