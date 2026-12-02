@@ -1,0 +1,102 @@
+<app-page-header title="My organized hikes" subtitle="Hikes you lead and who is coming. You can cancel a hike any time before it starts.">
+  <a class="btn btn-primary" routerLink="/hikes/new">+ Create a hike</a>
+</app-page-header>
+
+@if (flash()) {
+  <app-alert kind="success" [dismissible]="true" (dismissed)="flash.set(null)">{{ flash() }}</app-alert>
+}
+
+@if (loading()) {
+  <div class="stack" aria-live="polite" aria-busy="true">
+    <div class="card skeleton"></div>
+    <div class="card skeleton"></div>
+  </div>
+} @else if (loadError()) {
+  <app-alert kind="error">
+    {{ loadError() }}
+    <button type="button" class="btn-link" (click)="load()">Try again</button>
+  </app-alert>
+} @else if (hikes().length === 0) {
+  <div class="card empty">
+    <svg viewBox="0 0 24 24" width="48" height="48" aria-hidden="true"><path d="M3 20h18L14.5 7l-3.5 6-2-3z" fill="currentColor" /></svg>
+    <h2>No hikes yet</h2>
+    <p class="muted">Create a hike and it will show up here with its sign-ups.</p>
+    <a class="btn btn-primary" routerLink="/hikes/new">Create your first hike</a>
+  </div>
+} @else {
+  <ul class="stats" aria-label="Summary">
+    <li><span class="value">{{ upcoming().length }}</span><span class="label">Active hikes</span></li>
+    <li><span class="value">{{ totals().confirmed }}</span><span class="label">Hikers confirmed</span></li>
+    <li><span class="value">{{ totals().waitlisted }}</span><span class="label">On waitlists</span></li>
+    <li><span class="value">{{ cancelled().length }}</span><span class="label">Cancelled</span></li>
+  </ul>
+
+  <section aria-labelledby="upcoming-heading" class="stack">
+    <h2 id="upcoming-heading" class="section-title">Active</h2>
+    @for (hike of upcoming(); track hike.hikeId) {
+      <ng-container *ngTemplateOutlet="card; context: { $implicit: hike }" />
+    } @empty {
+      <p class="muted">No active hikes.</p>
+    }
+  </section>
+
+  @if (cancelled().length) {
+    <section aria-labelledby="cancelled-heading" class="stack cancelled-section">
+      <h2 id="cancelled-heading" class="section-title">Cancelled</h2>
+      @for (hike of cancelled(); track hike.hikeId) {
+        <ng-container *ngTemplateOutlet="card; context: { $implicit: hike }" />
+      }
+    </section>
+  }
+}
+
+<ng-template #card let-hike>
+  <article class="hike card" [class.hike--cancelled]="hike.status === 'CANCELLED'" [attr.aria-labelledby]="'hike-' + hike.hikeId">
+    <div class="date" aria-hidden="true">
+      <span class="month">{{ hike.startTime | date: 'MMM' }}</span>
+      <span class="day">{{ hike.startTime | date: 'd' }}</span>
+      <span class="weekday">{{ hike.startTime | date: 'EEE' }}</span>
+    </div>
+
+    <div class="body">
+      <div class="title-row">
+        <h3 [id]="'hike-' + hike.hikeId">{{ hike.title }}</h3>
+        <app-status-badge [status]="hike.status" />
+      </div>
+      <p class="meta">
+        <span>{{ hike.trailName }}</span>
+        <span class="dot">·</span>
+        <span class="difficulty" [attr.data-level]="hike.difficulty">{{ hike.difficulty | difficulty }}</span>
+        <span class="dot">·</span>
+        <span>{{ hike.startTime | date: 'h:mm a' }}, {{ hike.expectedDurationMinutes | duration }}</span>
+      </p>
+
+      @if (hike.status === 'CANCELLED') {
+        <p class="reason">
+          <strong>Cancelled.</strong> {{ hike.cancellationReason }}
+          <span class="muted">({{ hike.signUps.cancelled }} sign-up{{ hike.signUps.cancelled === 1 ? '' : 's' }} cancelled)</span>
+        </p>
+      } @else {
+        <app-capacity-bar class="capacity" [confirmed]="hike.signUps.confirmed" [capacity]="hike.capacity" [waitlisted]="hike.signUps.waitlisted" />
+        <p class="deadline muted">Sign-ups close {{ hike.registrationDeadline | date: 'EEE MMM d, h:mm a' }}</p>
+      }
+
+      @if (openMaps().has(hike.hikeId) && hike.status !== 'CANCELLED') {
+        <app-hike-map class="map" [trailId]="hike.trailId" [meetingPoint]="hike.meetingPointIsTrailStart ? null : hike.meetingPoint" />
+      }
+    </div>
+
+    <div class="actions">
+      @if (hike.status !== 'CANCELLED') {
+        <button type="button" class="btn btn-sm" (click)="toggleMap(hike.hikeId)" [attr.aria-expanded]="openMaps().has(hike.hikeId)">
+          {{ openMaps().has(hike.hikeId) ? 'Hide map' : 'View map' }}
+        </button>
+      }
+      @if (hike.cancellable) {
+        <button type="button" class="btn btn-sm btn-danger-outline" (click)="toCancel.set(hike)">Cancel hike</button>
+      }
+    </div>
+  </article>
+</ng-template>
+
+<app-cancel-hike-dialog [hike]="toCancel()" (cancelled)="onCancelled($event)" (dismissed)="toCancel.set(null)" />

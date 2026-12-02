@@ -1,0 +1,160 @@
+<app-page-header title="Create a hike" subtitle="Plan a guided hike on a club trail. Hikers can sign up as soon as it is created.">
+  <a class="btn" routerLink="/hikes/organized">Back to my hikes</a>
+</app-page-header>
+
+@if (serverError()) {
+  <app-alert kind="error" [dismissible]="true" (dismissed)="serverError.set(null)">{{ serverError() }}</app-alert>
+}
+
+<form [formGroup]="form" (ngSubmit)="submit()" novalidate class="layout">
+  <div class="main stack">
+    <!-- 1. Trail -->
+    <section class="card" aria-labelledby="trail-heading">
+      <h2 id="trail-heading" class="step"><span class="num" aria-hidden="true">1</span> Choose a trail</h2>
+      @if (trailsState().error) {
+        <app-alert kind="error">The trail list could not be loaded. Refresh the page to try again.</app-alert>
+      }
+      <div class="field">
+        <label for="trailId">Trail</label>
+        <select id="trailId" formControlName="trailId" (change)="onTrailChange()" [attr.aria-invalid]="showError('trailId')">
+          <option value="" disabled>{{ trailsState().loading ? 'Loading trails...' : 'Choose a trail' }}</option>
+          @for (trail of trailsState().trails; track trail.trailId) {
+            <option [value]="trail.trailId">{{ trail.name }}</option>
+          }
+        </select>
+        @if (showError('trailId')) { <span class="error">Choose a trail.</span> }
+        @if (serverFieldError('trailId')) { <span class="error">{{ serverFieldError('trailId') }}</span> }
+      </div>
+
+      @if (selectedTrail(); as trail) {
+        <ul class="trail-facts" aria-label="Trail details">
+          <li><span class="k">Difficulty</span><span class="v difficulty" [attr.data-level]="trail.difficulty">{{ trail.difficulty | difficulty }}</span></li>
+          <li><span class="k">Season</span><span class="v">{{ trail.openSeason | season }}</span></li>
+          <li><span class="k">Route</span><span class="v">{{ trail.route.length }} points</span></li>
+        </ul>
+        <p class="hint">Difficulty and starting point come from the trail and cannot be changed here.</p>
+      } @else {
+        <p class="hint">Only trails where hiking is permitted are listed.</p>
+      }
+    </section>
+
+    <!-- 2. Details -->
+    <section class="card" aria-labelledby="details-heading">
+      <h2 id="details-heading" class="step"><span class="num" aria-hidden="true">2</span> Describe the hike</h2>
+      <div class="stack">
+        <div class="field">
+          <label for="title">Title</label>
+          <input id="title" type="text" formControlName="title" maxlength="120" placeholder="e.g. Pink Lake morning loop"
+                 [attr.aria-invalid]="showError('title')" />
+          @if (showError('title')) { <span class="error">Enter a title (up to 120 characters).</span> }
+          @if (serverFieldError('title')) { <span class="error">{{ serverFieldError('title') }}</span> }
+        </div>
+        <div class="field">
+          <label for="description">Description</label>
+          <textarea id="description" formControlName="description" maxlength="2000" rows="4"
+                    placeholder="Pace, what to bring, anything hikers should know."
+                    [attr.aria-invalid]="showError('description')"></textarea>
+          <span class="hint counter">{{ value().description?.length ?? 0 }} / 2000</span>
+          @if (showError('description')) { <span class="error">Enter a description.</span> }
+          @if (serverFieldError('description')) { <span class="error">{{ serverFieldError('description') }}</span> }
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Schedule -->
+    <section class="card" aria-labelledby="schedule-heading">
+      <h2 id="schedule-heading" class="step"><span class="num" aria-hidden="true">3</span> Schedule and size</h2>
+      <div class="form-grid">
+        <div class="field">
+          <label for="startTime">Start</label>
+          <input id="startTime" type="datetime-local" formControlName="startTime" [min]="minDateTime"
+                 [attr.aria-invalid]="showError('startTime') || outOfSeason()" />
+          @if (showError('startTime')) {
+            <span class="error">{{ form.controls.startTime.hasError('past') ? 'The start must be in the future.' : 'Enter a start date and time.' }}</span>
+          }
+          @if (outOfSeason()) {
+            <span class="error">{{ selectedTrail()!.name }} is closed then ({{ selectedTrail()!.openSeason | season }}).</span>
+          }
+          @if (serverFieldError('startTime')) { <span class="error">{{ serverFieldError('startTime') }}</span> }
+        </div>
+
+        <div class="field">
+          <label for="closeOption">Close sign-ups</label>
+          <select id="closeOption" formControlName="closeOption">
+            @for (option of closeOptions; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
+          </select>
+          @if (form.controls.closeOption.value === 'custom') {
+            <input id="registrationDeadline" type="datetime-local" formControlName="registrationDeadline" class="custom-deadline"
+                   aria-label="Sign-ups close at" [min]="customRange().min" [max]="customRange().max"
+                   [attr.aria-invalid]="showError('registrationDeadline') || form.hasError('deadlineAfterStart') || form.hasError('deadlineTooEarly')" />
+          }
+          <div class="deadline-info" aria-live="polite">
+            @if (!value().startTime) {
+              <span class="hint">Set the start first.</span>
+            } @else if (form.hasError('deadlineAfterStart')) {
+              <span class="error">Sign-ups must close before the hike starts.</span>
+            } @else if (form.hasError('deadlineTooEarly')) {
+              <span class="error">Sign-ups can close at most 2 weeks before the hike.</span>
+            } @else if (form.controls.registrationDeadline.hasError('past')) {
+              <span class="error">That closing time has already passed. Choose a later one.</span>
+            } @else if (deadlineSummary(); as s) {
+              <span class="closes">Hikers can sign up until <strong>{{ s.deadline | date: 'EEE MMM d, h:mm a' }}</strong> ({{ s.gap }}).</span>
+            } @else if (showError('registrationDeadline')) {
+              <span class="error">Pick when sign-ups close.</span>
+            }
+          </div>
+          @if (serverFieldError('registrationDeadline')) { <span class="error">{{ serverFieldError('registrationDeadline') }}</span> }
+        </div>
+
+        <fieldset class="field duration">
+          <legend>Expected duration</legend>
+          <div class="pair">
+            <div class="suffix-input"><input type="number" formControlName="durationHours" min="0" max="24" aria-label="Hours" /><span>h</span></div>
+            <div class="suffix-input"><input type="number" formControlName="durationMinutes" min="0" max="59" step="15" aria-label="Minutes" /><span>min</span></div>
+          </div>
+          @if (submitted() && totalMinutes() < 15) { <span class="error">At least 15 minutes.</span> }
+          @if (serverFieldError('expectedDurationMinutes')) { <span class="error">{{ serverFieldError('expectedDurationMinutes') }}</span> }
+        </fieldset>
+
+        <div class="field">
+          <label for="capacity">Capacity</label>
+          <div class="suffix-input"><input id="capacity" type="number" formControlName="capacity" min="1" max="100" [attr.aria-invalid]="showError('capacity')" /><span>hikers</span></div>
+          @if (showError('capacity')) { <span class="error">Between 1 and 100.</span> }
+          @else { <span class="hint">Extra sign-ups join the waitlist.</span> }
+          @if (serverFieldError('capacity')) { <span class="error">{{ serverFieldError('capacity') }}</span> }
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Meeting point (bonus map) -->
+    <section class="card" aria-labelledby="meeting-heading">
+      <h2 id="meeting-heading" class="step"><span class="num" aria-hidden="true">4</span> Meeting point <span class="optional">optional</span></h2>
+      @if (selectedTrail(); as trail) {
+        <app-meeting-point-picker [trail]="trail" [(value)]="meetingPoint" />
+      } @else {
+        <div class="map-empty">Choose a trail to see its route and pick a meeting point.</div>
+      }
+    </section>
+  </div>
+
+  <!-- Summary, sticky on wide screens -->
+  <aside class="summary card" aria-labelledby="summary-heading">
+    <h2 id="summary-heading">Summary</h2>
+    <dl>
+      <div><dt>Trail</dt><dd>{{ selectedTrail()?.name ?? 'Not chosen' }}</dd></div>
+      <div><dt>Difficulty</dt><dd>{{ selectedTrail() ? (selectedTrail()!.difficulty | difficulty) : '-' }}</dd></div>
+      <div><dt>Title</dt><dd>{{ value().title || '-' }}</dd></div>
+      <div><dt>Starts</dt><dd>{{ value().startTime ? (value().startTime | date: 'EEE MMM d, h:mm a') : '-' }}</dd></div>
+      <div><dt>Duration</dt><dd>{{ totalMinutes() | duration }}</dd></div>
+      <div><dt>Sign-ups close</dt><dd>{{ value().registrationDeadline ? (value().registrationDeadline | date: 'EEE MMM d, h:mm a') : '-' }}</dd></div>
+      <div><dt>Capacity</dt><dd>{{ value().capacity }} hikers</dd></div>
+      <div><dt>Meeting point</dt><dd>{{ meetingPoint() ? 'Custom point on map' : 'Trail starting point' }}</dd></div>
+    </dl>
+    <button type="submit" class="btn btn-primary btn-block" [disabled]="submitting()">
+      {{ submitting() ? 'Creating...' : 'Create hike' }}
+    </button>
+    <a class="btn btn-block" routerLink="/hikes/organized">Cancel</a>
+  </aside>
+</form>
