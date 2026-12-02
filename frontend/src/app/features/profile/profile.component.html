@@ -1,0 +1,146 @@
+<main class="profile-page">
+  <header class="page-heading">
+    <div>
+      <p class="eyebrow">ACCOUNT</p>
+      <h1>My Profile</h1>
+      <p class="subtitle">View and manage your personal information.</p>
+    </div>
+  </header>
+
+  @if (loading()) {
+  <section class="state-card">
+    <p>Loading your profile...</p>
+  </section>
+  } @else if (error() && !profile()) {
+  <section class="state-card error-state">
+    <p>{{ error() }}</p>
+    <button type="button" class="secondary-button" (click)="loadProfile()">
+      Try again
+    </button>
+  </section>
+  } @else if (profile(); as person) {
+  @if (error()) {
+  <div class="alert error-alert" role="alert">{{ error() }}</div>
+  }
+
+  @if (success()) {
+  <div class="alert success-alert" role="status">{{ success() }}</div>
+  }
+
+  <section class="profile-summary">
+    <div class="avatar" aria-hidden="true">
+      {{ person.names.charAt(0).toUpperCase() }}
+    </div>
+    <div class="summary-info">
+      <h2>{{ person.names }}</h2>
+      <p>{{ person.email }}</p>
+      <span class="membership-badge">{{ person.membershipStatus }}</span>
+    </div>
+  </section>
+
+  <form [formGroup]="form" (ngSubmit)="saveProfile()">
+    <section class="form-section">
+      <h2>Personal information</h2>
+      <p class="section-description">Your basic account details.</p>
+
+      <div class="form-grid">
+        <label class="field">
+          <span>Full name</span>
+          <input type="text" formControlName="names" autocomplete="name" />
+          @if (form.controls.names.touched && form.controls.names.invalid) {
+          <small>Please enter your name (maximum 120 characters).</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>Email address</span>
+          <input type="email" [value]="person.email" disabled />
+          <small>Email address cannot be changed here.</small>
+        </label>
+
+        <label class="field">
+          <span>Phone number</span>
+          <input type="tel" formControlName="phone" autocomplete="tel" />
+          @if (form.controls.phone.touched && form.controls.phone.invalid) {
+          <small>Phone number is required.</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>Date of birth</span>
+          <input type="date" [value]="person.dateOfBirth" disabled />
+          <small>Date of birth cannot be changed here.</small>
+        </label>
+
+        <label class="field full-width">
+          <span>Home address</span>
+          <input type="text" formControlName="homeAddress" autocomplete="street-address" />
+          @if (form.controls.homeAddress.touched && form.controls.homeAddress.invalid) {
+          <small>Home address is required.</small>
+          }
+        </label>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <h2>Emergency contact</h2>
+      <p class="section-description">Someone we can contact in case of an emergency.</p>
+
+      <div class="form-grid">
+        <label class="field">
+          <span>Contact name</span>
+          <input type="text" formControlName="emergencyContactName" />
+          @if (form.controls.emergencyContactName.touched && form.controls.emergencyContactName.invalid) {
+          <small>Emergency contact name is required.</small>
+          }
+        </label>
+
+        <label class="field">
+          <span>Contact phone</span>
+          <input type="tel" formControlName="emergencyContactPhone" />
+          @if (form.controls.emergencyContactPhone.touched && form.controls.emergencyContactPhone.invalid) {
+          <small>Emergency contact phone is required.</small>
+          }
+        </label>
+      </div>
+    </section>
+
+    <section class="form-section">
+      <h2>Hiking information</h2>
+      <p class="section-description">Your current hiking experience level.</p>
+
+      <label class="field">
+        <span>Skill level</span>
+        <select formControlName="skillLevel">
+          @for (level of skillLevels; track level) {
+          <option [value]="level">{{ level }}</option>
+          }
+        </select>
+      </label>
+
+      <div class="account-details">
+        <div>
+          <span>Membership status</span>
+          <strong>{{ person.membershipStatus }}</strong>
+        </div>
+        <div>
+          <span>Organizer certification</span>
+          <strong>{{ person.isOrganizer ? 'Certified organizer' : 'Hiker' }}</strong>
+        </div>
+        @if (person.organizerLevel) {
+        <div>
+          <span>Organizer level</span>
+          <strong>{{ person.organizerLevel }}</strong>
+        </div>
+        }
+      </div>
+    </section>
+
+    <footer class="form-actions">
+      <button type="submit" class="primary-button" [disabled]="saving()">
+        {{ saving() ? 'Saving...' : 'Save changes' }}
+      </button>
+    </footer>
+  </form>
+  }
+</main>

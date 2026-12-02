@@ -26,8 +26,9 @@ export const routes: Routes = [
   { path: 'login', title: 'Sign in', loadComponent: placeholder, data: { title: 'Sign in', owner: 'Person 1' } },
   {path: 'register', title: 'Register', loadComponent: () =>
       import('./features/auth/register.component').then((m) => m.RegisterComponent),},
-  { path: 'profile', title: 'My profile', canActivate: [roleGuard('HIKER')], loadComponent: placeholder,
-    data: { title: 'My profile', owner: 'Person 1' } },
+  { path: 'profile', title: 'My profile', canActivate: [roleGuard('HIKER')],
+    loadComponent: () =>
+      import('./features/profile/profile.component').then((m) => m.ProfileComponent) },
   { path: 'admin/hikers', title: 'Hikers', canActivate: [roleGuard('ADMIN')], loadComponent: placeholder,
     data: { title: 'Hikers', owner: 'Person 1' } },
 

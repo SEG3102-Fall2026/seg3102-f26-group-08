@@ -13,6 +13,10 @@ import org.springframework.security.web.SecurityFilterChain
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter
+import seg3102.hikingapp.infrastructure.security.DevActorHeaderFilter
+import org.springframework.security.web.authentication.HttpStatusEntryPoint
+import org.springframework.http.HttpStatus
 
 @Configuration
 class SecurityConfig {
@@ -28,7 +32,7 @@ class SecurityConfig {
     }
 
     @Bean
-    fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
+    fun securityFilterChain(http: HttpSecurity, devActorHeaderFilter: DevActorHeaderFilter): SecurityFilterChain {
         http
             .cors { }
             .csrf { it.disable() }
@@ -41,14 +45,19 @@ class SecurityConfig {
                     .requestMatchers("/api/auth/login", "/api/auth/me", "/api/auth/logout").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/hikers/register").permitAll()
                     .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                    .requestMatchers(HttpMethod.POST, "/api/hikes").hasRole("ORGANIZER")
+                    .requestMatchers(HttpMethod.POST, "/api/hikes").hasAnyRole("ORGANIZER", "HIKER")
                     .requestMatchers(HttpMethod.GET, "/api/hikes/organized").hasRole("ORGANIZER")
                     .requestMatchers(HttpMethod.POST, "/api/hikes/*/cancel")
                     .hasAnyRole("ORGANIZER", "ADMIN")
+                    .requestMatchers(HttpMethod.GET, "/api/trails", "/api/trails/**").permitAll()
                     .anyRequest().authenticated()
             }
             .formLogin { it.disable() }
             .httpBasic { it.disable() }
+            .exceptionHandling {
+                it.authenticationEntryPoint(HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+            }
+            .addFilterBefore(devActorHeaderFilter, AnonymousAuthenticationFilter::class.java)
 
         return http.build()
     }

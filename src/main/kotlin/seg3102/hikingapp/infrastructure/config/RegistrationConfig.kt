@@ -4,6 +4,8 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import seg3102.hikingapp.application.usecases.RegisterHiker
 import seg3102.hikingapp.application.usecases.implementation.RegisterHikerApplication
+import seg3102.hikingapp.application.usecases.UpdateHiker
+import seg3102.hikingapp.application.usecases.implementation.UpdateHikerApplication
 import seg3102.hikingapp.domain.HikerandOrganizerManagement.AdministratorAuthority
 import seg3102.hikingapp.domain.HikerandOrganizerManagement.AuthenticatedHikerResolver
 import seg3102.hikingapp.domain.HikerandOrganizerManagement.HikerFacade
@@ -51,4 +53,8 @@ class RegistrationConfig {
     @Bean
     fun registerHiker(hikers: HikerFacade): RegisterHiker =
         RegisterHikerApplication(hikers)
+
+    @Bean
+    fun updateHiker(hikers: HikerFacade): UpdateHiker =
+        UpdateHikerApplication(hikers)
 }
