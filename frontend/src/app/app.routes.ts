@@ -1,0 +1,48 @@
+import { Routes } from '@angular/router';
+import { roleGuard } from './core/auth/role.guard';
+
+const placeholder = () => import('./features/placeholder/placeholder.component').then((m) => m.PlaceholderComponent);
+
+/**
+ * All routes. Pages are lazy-loaded. Routes still using `placeholder` are waiting for their owner:
+ * swap `loadComponent` for the real page and keep the guard.
+ */
+export const routes: Routes = [
+  // Person 4
+  { path: '', pathMatch: 'full', title: 'Browse hikes', loadComponent: placeholder,
+    data: { title: 'Browse hikes', owner: 'Person 4', message: 'Upcoming hikes with filters will appear here.' } },
+  { path: 'my-sign-ups', title: 'My sign-ups', canActivate: [roleGuard('HIKER')], loadComponent: placeholder,
+    data: { title: 'My sign-ups', owner: 'Person 4' } },
+
+  // Person 3
+  { path: 'hikes/new', title: 'Create a hike', canActivate: [roleGuard('ORGANIZER')],
+    loadComponent: () => import('./features/hikes/create-hike/create-hike.component').then((m) => m.CreateHikeComponent) },
+  { path: 'hikes/organized', title: 'My organized hikes', canActivate: [roleGuard('ORGANIZER')],
+    loadComponent: () => import('./features/hikes/organized-hikes/organized-hikes.component').then((m) => m.OrganizedHikesComponent) },
+  { path: 'admin/hikes', title: 'All hikes', canActivate: [roleGuard('ADMIN')],
+    loadComponent: () => import('./features/admin/admin-hikes/admin-hikes.component').then((m) => m.AdminHikesComponent) },
+
+  // Person 1
+  { path: 'login', title: 'Sign in', loadComponent: placeholder, data: { title: 'Sign in', owner: 'Person 1' } },
+  { path: 'register', title: 'Register', loadComponent: placeholder, data: { title: 'Register', owner: 'Person 1' } },
+  { path: 'profile', title: 'My profile', canActivate: [roleGuard('HIKER')], loadComponent: placeholder,
+    data: { title: 'My profile', owner: 'Person 1' } },
+  { path: 'admin/hikers', title: 'Hikers', canActivate: [roleGuard('ADMIN')], loadComponent: placeholder,
+    data: { title: 'Hikers', owner: 'Person 1' } },
+
+  // Person 2
+  { path: 'admin/reports', title: 'Trail usage report', canActivate: [roleGuard('ADMIN')], loadComponent: placeholder,
+    data: { title: 'Trail usage report', owner: 'Person 2' } },
+
+  // Person 5
+  { path: 'admin/triggers', title: 'Scheduled jobs', canActivate: [roleGuard('ADMIN')], loadComponent: placeholder,
+    data: { title: 'Scheduled jobs', owner: 'Person 5' } },
+
+  // Shared
+  { path: 'sign-in-required', title: 'Sign in required', loadComponent: placeholder,
+    data: { title: 'Sign in required', message: 'Sign in to open this page.' } },
+  { path: 'forbidden', title: 'No access', loadComponent: placeholder,
+    data: { title: 'No access', message: 'Your account does not have access to this page.' } },
+  { path: '**', title: 'Page not found', loadComponent: placeholder,
+    data: { title: 'Page not found', message: 'That page does not exist.' } },
+];
