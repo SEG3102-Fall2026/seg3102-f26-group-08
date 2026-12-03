@@ -9,8 +9,8 @@ const placeholder = () => import('./features/placeholder/placeholder.component')
  */
 export const routes: Routes = [
   // Person 4
-  { path: '', pathMatch: 'full', title: 'Browse hikes', loadComponent: placeholder,
-    data: { title: 'Browse hikes', owner: 'Person 4', message: 'Upcoming hikes with filters will appear here.' } },
+  { path: '', pathMatch: 'full', title: 'Browse hikes',
+    loadComponent: () => import('./features/hikes/browse-hikes/browse-hikes.component').then((m) => m.BrowseHikesComponent) },
   { path: 'my-sign-ups', title: 'My sign-ups', canActivate: [roleGuard('HIKER')], loadComponent: placeholder,
     data: { title: 'My sign-ups', owner: 'Person 4' } },
 

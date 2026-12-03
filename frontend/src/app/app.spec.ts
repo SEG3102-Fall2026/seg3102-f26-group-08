@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { App } from './app';
 import { SessionService } from './core/auth/session.service';
 
@@ -9,9 +10,20 @@ describe('App shell', () => {
     localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([]), provideHttpClient()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
   });
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
+
+  async function signIn(role: 'ORGANIZER' | 'ADMIN'): Promise<void> {
+    const email = `${role.toLowerCase()}@cairn.example`;
+    const pending = TestBed.inject(SessionService).signIn(email, 'abcd1234');
+    TestBed.inject(HttpTestingController).expectOne('/api/auth/login').flush({
+      subject: email, displayName: role, roles: [role],
+    });
+    await pending;
+  }
 
   function navLabels(fixture: ReturnType<typeof TestBed.createComponent<App>>): string[] {
     return Array.from(fixture.nativeElement.querySelectorAll('nav a') as NodeListOf<HTMLElement>).map((a) => a.textContent!.trim());
@@ -24,7 +36,7 @@ describe('App shell', () => {
   });
 
   it('shows organizer links to an organizer', async () => {
-    TestBed.inject(SessionService).signInAs('organizer@cairn.example');
+    await signIn('ORGANIZER');
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     expect(navLabels(fixture)).toContain('Create hike');
@@ -33,7 +45,7 @@ describe('App shell', () => {
   });
 
   it('shows admin links to an administrator', async () => {
-    TestBed.inject(SessionService).signInAs('admin@cairn.example');
+    await signIn('ADMIN');
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     expect(navLabels(fixture)).toContain('All hikes');

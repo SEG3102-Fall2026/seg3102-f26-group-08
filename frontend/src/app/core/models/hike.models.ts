@@ -19,6 +19,22 @@ export interface Trail {
   route: Coordinates[];
 }
 
+/** Public discovery response (BrowseHikeResultDto); times are local club time. */
+export interface BrowseHike {
+  hikeId: string;
+  title: string;
+  description: string;
+  trailName: string;
+  difficulty: SkillLevel;
+  startTime: string;
+  expectedDurationMinutes: number;
+  registrationDeadline: string;
+  startingPoint: string;
+  organizerName: string;
+  remainingSpots: number;
+  eligible: boolean;
+}
+
 /** Body of POST /api/hikes. Times are local club time, as typed in a datetime-local input. */
 export interface CreateHikeRequest {
   trailId: string;
