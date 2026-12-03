@@ -1,14 +1,11 @@
 package seg3102.hikingapp.infrastructure.registration
 
-import org.springframework.beans.factory.annotation.Value
-import org.springframework.stereotype.Component
 import seg3102.hikingapp.domain.HikerandOrganizerManagement.Hiker
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-@Component
+/** Legacy in-memory adapter; no longer a Spring bean. PostgreSQL is used instead. */
 class TemporaryRegistrationStore(
-    @Value("\${hiking.dev.registration.invitation-codes:}")
     invitationCodes: List<String>
 ) {
     val hikers = ConcurrentHashMap<UUID, Hiker>()

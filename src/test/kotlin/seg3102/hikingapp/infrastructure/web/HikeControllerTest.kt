@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.MediaType
+import org.springframework.mock.web.MockHttpSession
 import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
@@ -13,10 +14,10 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Exercises the Create Hike and Cancel Hike endpoints over HTTP against the temporary in-memory adapters
+ * Exercises the Create Hike and Cancel Hike endpoints over HTTP against the seeded H2 persistence adapters
  * (sample organizer, admin and the full "Pink Lake morning loop" hike with 2 confirmed and 1 waitlisted sign-up).
  */
-@SpringBootTest
+@SpringBootTest(properties = ["app.seed.demo=true", "spring.datasource.url=jdbc:h2:mem:hike-http-tests;MODE=PostgreSQL;DB_CLOSE_DELAY=-1"])
 @AutoConfigureMockMvc
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class HikeControllerTest(@Autowired private val mvc: MockMvc) {
@@ -27,6 +28,14 @@ class HikeControllerTest(@Autowired private val mvc: MockMvc) {
     private val hiker = "hiker@cairn.example"
     private val pinkLakeTrail = "00000000-0000-0000-0000-00000000a001"
     private val pinkLakeHike = "00000000-0000-0000-0000-00000000c001"
+
+    private fun login(email: String): MockHttpSession {
+        val response = mvc.post("/api/auth/login") {
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"email":"$email","password":"abcd1234"}"""
+        }.andExpect { status { isOk() } }.andReturn()
+        return response.request.getSession(false) as MockHttpSession
+    }
 
     private fun createBody(meetingPoint: String? = """{"latitude":45.4659,"longitude":-75.8089}""", capacity: Int = 8): String {
         val start = LocalDate.now(ZoneId.of("America/Toronto")).plusDays(30)
@@ -42,7 +51,7 @@ class HikeControllerTest(@Autowired private val mvc: MockMvc) {
     @Test
     fun `organizer creates a hike with a meeting point and sees it in their organized hikes`() {
         mvc.post("/api/hikes") {
-            header(CurrentActorResolver.DEV_ACTOR_HEADER, organizer)
+            session = login(organizer)
             contentType = MediaType.APPLICATION_JSON
             content = createBody()
         }.andExpect {
@@ -51,7 +60,7 @@ class HikeControllerTest(@Autowired private val mvc: MockMvc) {
             header { exists("Location") }
         }
 
-        mvc.get("/api/hikes/organized") { header(CurrentActorResolver.DEV_ACTOR_HEADER, organizer) }.andExpect {
+        mvc.get("/api/hikes/organized") { session = login(organizer) }.andExpect {
             status { isOk() }
             jsonPath("$[?(@.title == 'Sunset loop')].meetingPointIsTrailStart") { value(false) }
             jsonPath("$[?(@.title == 'Sunset loop')].trailName") { value("Pink Lake Trail") }
@@ -62,7 +71,7 @@ class HikeControllerTest(@Autowired private val mvc: MockMvc) {
     @Test
     fun `missing fields come back as field errors`() {
         mvc.post("/api/hikes") {
-            header(CurrentActorResolver.DEV_ACTOR_HEADER, organizer)
+            session = login(organizer)
             contentType = MediaType.APPLICATION_JSON
             content = """{"title":"","capacity":0}"""
         }.andExpect {
@@ -76,7 +85,7 @@ class HikeControllerTest(@Autowired private val mvc: MockMvc) {
     @Test
     fun `a hiker without organizer certification is rejected by the domain`() {
         mvc.post("/api/hikes") {
-            header(CurrentActorResolver.DEV_ACTOR_HEADER, hiker)
+            session = login(hiker)
             contentType = MediaType.APPLICATION_JSON
             content = createBody()
         }.andExpect { status { isUnprocessableEntity() } }
@@ -90,7 +99,7 @@ class HikeControllerTest(@Autowired private val mvc: MockMvc) {
     @Test
     fun `organizer cancels their hike and every sign-up is cancelled`() {
         mvc.post("/api/hikes/$pinkLakeHike/cancel") {
-            header(CurrentActorResolver.DEV_ACTOR_HEADER, organizer)
+            session = login(organizer)
             contentType = MediaType.APPLICATION_JSON
             content = """{"reason":"Unsafe trail conditions"}"""
         }.andExpect {
@@ -104,7 +113,7 @@ class HikeControllerTest(@Autowired private val mvc: MockMvc) {
         }
 
         mvc.post("/api/hikes/$pinkLakeHike/cancel") {
-            header(CurrentActorResolver.DEV_ACTOR_HEADER, organizer)
+            session = login(organizer)
             contentType = MediaType.APPLICATION_JSON
             content = """{"reason":"Again"}"""
         }.andExpect { status { isConflict() } }
@@ -113,7 +122,7 @@ class HikeControllerTest(@Autowired private val mvc: MockMvc) {
     @Test
     fun `another organizer cannot cancel the hike`() {
         mvc.post("/api/hikes/$pinkLakeHike/cancel") {
-            header(CurrentActorResolver.DEV_ACTOR_HEADER, otherOrganizer)
+            session = login(otherOrganizer)
             contentType = MediaType.APPLICATION_JSON
             content = """{"reason":"Not mine"}"""
         }.andExpect { status { isForbidden() } }
@@ -122,7 +131,7 @@ class HikeControllerTest(@Autowired private val mvc: MockMvc) {
     @Test
     fun `cancelling without a reason is a field error`() {
         mvc.post("/api/hikes/$pinkLakeHike/cancel") {
-            header(CurrentActorResolver.DEV_ACTOR_HEADER, organizer)
+            session = login(organizer)
             contentType = MediaType.APPLICATION_JSON
             content = """{"reason":"  "}"""
         }.andExpect {
@@ -133,12 +142,12 @@ class HikeControllerTest(@Autowired private val mvc: MockMvc) {
 
     @Test
     fun `administrator lists every hike and cancels any of them`() {
-        mvc.get("/api/admin/hikes") { header(CurrentActorResolver.DEV_ACTOR_HEADER, admin) }.andExpect {
+        mvc.get("/api/admin/hikes") { session = login(admin) }.andExpect {
             status { isOk() }
-            jsonPath("$.length()") { value(2) }
+            jsonPath("$.length()") { value(6) }
         }
         mvc.post("/api/hikes/$pinkLakeHike/cancel") {
-            header(CurrentActorResolver.DEV_ACTOR_HEADER, admin)
+            session = login(admin)
             contentType = MediaType.APPLICATION_JSON
             content = """{"reason":"Park closure"}"""
         }.andExpect {
@@ -149,8 +158,30 @@ class HikeControllerTest(@Autowired private val mvc: MockMvc) {
 
     @Test
     fun `non-administrators cannot list every hike`() {
-        mvc.get("/api/admin/hikes") { header(CurrentActorResolver.DEV_ACTOR_HEADER, organizer) }
+        mvc.get("/api/admin/hikes") { session = login(organizer) }
             .andExpect { status { isForbidden() } }
+    }
+
+    @Test
+    fun `reports require an authenticated administrator and return seeded data`() {
+        mvc.get("/api/admin/reports/trail-usage/trails").andExpect { status { isUnauthorized() } }
+        mvc.get("/api/admin/reports/trail-usage/trails") { session = login(hiker) }
+            .andExpect { status { isForbidden() } }
+        val adminSession = login(admin)
+        mvc.get("/api/admin/reports/trail-usage/trails") { session = adminSession }
+            .andExpect { status { isOk() } }
+        val today = LocalDate.now(ZoneId.of("America/Toronto"))
+        mvc.get("/api/admin/reports/trail-usage") {
+            session = adminSession
+            param("trailId", "00000000-0000-0000-0000-0000000000c9")
+            param("startDate", today.minusDays(14).toString())
+            param("endDate", today.plusDays(14).toString())
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.totalHikes") { value(4) }
+            jsonPath("$.cancelledHikes") { value(1) }
+            jsonPath("$.confirmedParticipants") { value(4) }
+        }
     }
 
     @Test

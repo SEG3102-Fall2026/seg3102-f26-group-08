@@ -1,9 +1,8 @@
 package seg3102.hikingapp.infrastructure.registration
 
-import org.springframework.stereotype.Component
 import seg3102.hikingapp.domain.HikerandOrganizerManagement.RegistrationTransaction
 
-@Component
+/** Legacy in-memory adapter; no longer a Spring bean. PostgreSQL is used instead. */
 class TemporaryRegistrationTransaction(
     private val store: TemporaryRegistrationStore
 ) : RegistrationTransaction {

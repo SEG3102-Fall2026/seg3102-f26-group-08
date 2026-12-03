@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-carhms}
+      POSTGRES_USER: ${DB_USER:-carhms}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-carhms-dev}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - carhms_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+  backend:
+    build: .
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/${DB_NAME:-carhms}
+      DB_USER: ${DB_USER:-carhms}
+      DB_PASSWORD: ${DB_PASSWORD:-carhms-dev}
+      SERVER_PORT: 8081
+      CARHMS_ADMIN_EMAIL: ${CARHMS_ADMIN_EMAIL:-admin@cairn.example}
+      CARHMS_ADMIN_PASSWORD_HASH: ${CARHMS_ADMIN_PASSWORD_HASH:-}
+      DEMO_SEED: ${DEMO_SEED:-true}
+      WEATHER_URL: ${WEATHER_URL:-https://api.open-meteo.com/v1/forecast}
+      NCC_URL: ${NCC_URL:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8081"
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:4200:80"
+    depends_on:
+      - backend
+volumes:
+  carhms_data:

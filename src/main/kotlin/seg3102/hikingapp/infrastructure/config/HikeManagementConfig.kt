@@ -26,8 +26,6 @@ import seg3102.hikingapp.domain.HikeManagement.OrganizerResolver
 import seg3102.hikingapp.domain.HikeManagement.TrailHikePolicy
 import seg3102.hikingapp.domain.HikerandOrganizerManagement.AdministratorAuthority
 import seg3102.hikingapp.domain.HikerandOrganizerManagement.AuthenticatedHikerResolver
-import seg3102.hikingapp.domain.HikerandOrganizerManagement.Hiker
-import seg3102.hikingapp.domain.HikerandOrganizerManagement.HikerRepository
 import seg3102.hikingapp.domain.SignUpandWaitlistManagement.SignUpRepository
 import seg3102.hikingapp.domain.TrailCatalog.TrailCatalogFacade
 import seg3102.hikingapp.domain.TrailCatalog.TrailFactory
@@ -35,8 +33,10 @@ import seg3102.hikingapp.domain.TrailCatalog.TrailRepository
 import seg3102.hikingapp.domain.shared.DomainEvent
 import seg3102.hikingapp.domain.shared.DomainEventEmitter
 import seg3102.hikingapp.infrastructure.hikes.SignUpCancellingHikeNotificationService
+import seg3102.hikingapp.infrastructure.persistence.HikeWriteTransaction
+import seg3102.hikingapp.application.dtos.queries.CancelHikeDto
+import seg3102.hikingapp.application.dtos.queries.CloseHikeDto
 import java.time.Clock
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.UUID
@@ -44,8 +44,7 @@ import java.util.UUID
 /**
  * Wires the Hike Management sub-domain (Create, Cancel and Close Hike) to its adapters.
  * The domain and application classes stay free of Spring annotations; this class builds them.
- * Repositories, the hiker resolver and the administrator authority come from Persons 1 and 2,
- * or from the temporary in-memory fallbacks until those are merged.
+ * Repositories come from the PostgreSQL adapters and authentication from Spring Security.
  */
 @Configuration
 class HikeManagementConfig {
@@ -101,20 +100,6 @@ class HikeManagementConfig {
 
     @Bean
     @ConditionalOnMissingBean
-    fun hikerLookup(hikers: HikerRepository): HikerLookup = object : HikerLookup {
-        override fun findById(id: UUID): Hiker? = hikers.findById(id)
-    }
-
-    /** A hike may use a trail only when the trail exists, allows hiking and is in season on that date. */
-    @Bean
-    @ConditionalOnMissingBean
-    fun trailHikePolicy(trails: TrailCatalogFacade): TrailHikePolicy = object : TrailHikePolicy {
-        override fun allowsHike(trailId: UUID, date: LocalDate): Boolean =
-            trails.findTrail(trailId)?.allowsHikeOn(date) ?: false
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
     fun hikeNotificationService(signUps: SignUpRepository, emails: SignUpEmailService): HikeNotificationService =
         SignUpCancellingHikeNotificationService(signUps, emails)
 
@@ -138,9 +123,16 @@ class HikeManagementConfig {
     fun createHike(hikes: HikeFacade): CreateHike = CreateHikeApplication(hikes)
 
     @Bean
-    fun cancelHike(hikes: HikeFacade): CancelHike = CancelHikeApplication(hikes)
+    fun cancelHike(hikes: HikeFacade, tx: HikeWriteTransaction): CancelHike = object : CancelHike {
+        private val delegate = CancelHikeApplication(hikes)
+        override fun cancelHike(actor: AuthenticatedActor, cancellationInfo: CancelHikeDto) =
+            tx.atomic(cancellationInfo.hikeId) { delegate.cancelHike(actor, cancellationInfo) }
+    }
 
     /** Used by Person 5's scheduler and manual trigger. */
     @Bean
-    fun closeHike(hikes: HikeFacade): CloseHike = CloseHikeApplication(hikes)
+    fun closeHike(hikes: HikeFacade, tx: HikeWriteTransaction): CloseHike = object : CloseHike {
+        private val delegate = CloseHikeApplication(hikes)
+        override fun closeHike(hikeInfo: CloseHikeDto) = tx.atomic(hikeInfo.hikeId) { delegate.closeHike(hikeInfo) }
+    }
 }

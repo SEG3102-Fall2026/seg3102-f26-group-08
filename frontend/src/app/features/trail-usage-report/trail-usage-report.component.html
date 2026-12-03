@@ -1,0 +1,42 @@
+<app-page-header title="Trail Usage Report" subtitle="Select a trail and inclusive date range to view its usage statistics." />
+<section class="card report-page stack">
+  <form #reportForm="ngForm" (ngSubmit)="generate()" class="stack">
+    <div class="field">
+      <label for="trail">Trail</label>
+      <select id="trail" name="trail" [ngModel]="trailId" (ngModelChange)="chooseTrail($event)" required [disabled]="loadingTrails() || loading()">
+        <option value="">{{ loadingTrails() ? 'Loading trails…' : 'Select a trail' }}</option>
+        @for (trail of trails(); track trail.id) { <option [value]="trail.id">{{ trail.name }}</option> }
+      </select>
+    </div>
+    @if (!loadingTrails() && trails().length === 0 && !error()) { <p>No trails are available.</p> }
+    @if (selectedTrail(); as trail) {
+      <app-trail-map [route]="trail.route" [startingPoint]="trail.startingPoint" [trailName]="trail.name" [height]="240" />
+    }
+    @if (mapError()) { <p class="muted">The route map is unavailable. You can still generate the report.</p> }
+    <div class="dates">
+      <div class="field"><label for="start">Start date</label>
+        <input id="start" name="start" type="date" [(ngModel)]="startDate" (ngModelChange)="report.set(null)" required [disabled]="loading()"></div>
+      <div class="field"><label for="end">End date</label>
+        <input id="end" name="end" type="date" [(ngModel)]="endDate" (ngModelChange)="report.set(null)" [min]="startDate" required [disabled]="loading()"></div>
+    </div>
+    <button class="btn btn-primary" type="submit" [disabled]="reportForm.invalid || loading() || loadingTrails() || !trails().length">
+      {{ loading() ? 'Generating…' : 'Generate report' }}
+    </button>
+  </form>
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (report(); as result) {
+    <div aria-live="polite">
+      <h2>{{ result.trailName }}</h2>
+      <p>{{ result.startDate }} to {{ result.endDate }}</p>
+      <table>
+        <thead><tr><th scope="col">Metric</th><th scope="col">Count</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Total hikes</th><td>{{ result.totalHikes }}</td></tr>
+          <tr><th scope="row">Cancelled hikes</th><td>{{ result.cancelledHikes }}</td></tr>
+          <tr><th scope="row">Confirmed participants</th><td>{{ result.confirmedParticipants }}</td></tr>
+        </tbody>
+      </table>
+      <p class="muted">Cancelled hikes are included in total hikes, but their participants are excluded.</p>
+    </div>
+  }
+</section>

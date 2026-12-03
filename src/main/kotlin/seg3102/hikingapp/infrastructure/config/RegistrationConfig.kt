@@ -12,9 +12,9 @@ import seg3102.hikingapp.domain.HikerandOrganizerManagement.HikerFacade
 import seg3102.hikingapp.domain.HikerandOrganizerManagement.HikerRepository
 import seg3102.hikingapp.domain.HikerandOrganizerManagement.RegistrationServices
 import seg3102.hikingapp.domain.shared.DomainEventEmitter
-import seg3102.hikingapp.infrastructure.registration.SpringHikerFactory
-import seg3102.hikingapp.infrastructure.registration.TemporaryInvitationRepository
-import seg3102.hikingapp.infrastructure.registration.TemporaryRegistrationTransaction
+import seg3102.hikingapp.domain.HikerandOrganizerManagement.HikerFactory
+import seg3102.hikingapp.domain.HikerandOrganizerManagement.InvitationRepository
+import seg3102.hikingapp.domain.HikerandOrganizerManagement.RegistrationTransaction
 import java.time.Clock
 
 @Configuration
@@ -22,9 +22,9 @@ class RegistrationConfig {
 
     @Bean
     fun registrationServices(
-        invitations: TemporaryInvitationRepository,
-        factory: SpringHikerFactory,
-        transaction: TemporaryRegistrationTransaction
+        invitations: InvitationRepository,
+        factory: HikerFactory,
+        transaction: RegistrationTransaction
     ): RegistrationServices =
         RegistrationServices(
             invitations = invitations,

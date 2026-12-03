@@ -44,8 +44,7 @@ export const routes: Routes = [
   },
 
   // Person 2
-  { path: 'admin/reports', title: 'Trail usage report', canActivate: [roleGuard('ADMIN')], loadComponent: placeholder,
-    data: { title: 'Trail usage report', owner: 'Person 2' } },
+  { path: 'admin/reports', title: 'Trail usage report', canActivate: [roleGuard('ADMIN')], loadComponent: () => import('./features/trail-usage-report/trail-usage-report.component').then(m => m.TrailUsageReportComponent) },
 
   // Person 5
   { path: 'admin/triggers', title: 'Scheduled jobs', canActivate: [roleGuard('ADMIN')], loadComponent: placeholder,

@@ -1,0 +1,6 @@
+.report-page { max-width: 850px; }
+.dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--space-4); }
+button { align-self: flex-start; }
+table { width: 100%; border-collapse: collapse; margin: var(--space-4) 0; }
+th, td { padding: var(--space-3); text-align: left; border-bottom: 1px solid var(--color-border); }
+.error { color: #b3261e; }
