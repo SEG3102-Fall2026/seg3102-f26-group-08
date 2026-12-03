@@ -20,15 +20,15 @@ Date: December 6, 2026
 
 ## 3. Team and Roles
 
-The following table records the assigned responsibilities for Deliverable 3. Confirm the names against the final role assignments and enter actual contributions and hours after integration. Person 2 is confirmed by the team assignment; Persons 1 and 3 match the merged Git history. Persons 4 and 5 still need confirmation.
-
-| Member | Assigned tasks | Share of work | Hours |
+| Member | Assigned Tasks | Share of Work | Estimated Hours |
 |---|---|---|---|
-| Alae Kabir (Person 1) | Security and hiker accounts; Sign In, Sign Out, Register Hiker, Update Hiker; related frontend; authentication/authorization and confidentiality; assumptions collection; final video editing and link. | TBD | TBD |
-| Sonja Jovic (Person 2) | PostgreSQL/JPA persistence adapters and factories, database configuration and seed data, Generate Trail Usage Report backend and frontend, Docker Compose and Dockerfiles, README, cover page and roles, concurrency and deployment justification, deployment diagram, persistence/report demonstration. | TBD | TBD |
-| Joshua Fong Suk Koon (Person 3) | Create Hike and Cancel Hike; Angular foundation; bonus map; UI wireframe and storyboards; bonus design changes and demonstration. | TBD | TBD |
-| Lina EL Yacoubi (Person 4; confirm) | Browse Hikes, Sign Up for Hike, Cancel Sign-Up; related frontend; executive summary and references; participation demonstration. | TBD | TBD |
-| Ipinoluwa Hezekiah Shobayo (Person 5; confirm) | NCC trail importer, weather and email adapters, Close Hike and Send Hike Reminder schedulers and manual triggers; external-service availability and AI declaration; scheduler demonstration. | TBD | TBD |
+| Alae Kabir | **Implementation:** Authentication and authorization, Spring Security, password hashing, Sign In, Sign Out, Register Hiker, Update Hiker, related frontend pages, route guards and contracts. **Documentation:** Authentication, authorization, confidentiality of hiker information and assumptions. **Video:** Assigned use cases, final video editing and uploading. | 20% | 6–8h |
+| Sonja Jovic | **Implementation:** PostgreSQL and JPA persistence, repositories, factories, seed data, Trail Usage Report backend and frontend, contract verification, Dockerfiles, Docker Compose and environment configuration. **Documentation:** Cover page, team and roles, concurrency style and justification, deployment diagram and README. **Video:** Docker Compose startup, database persistence after restart and trail usage report generation. | 20% | 6–8h |
+| Joshua Fong Suk Koon | **Implementation:** Create Hike, Cancel Hike, related controllers, frontend pages and contracts, Angular foundation, routing, layout, shared components and bonus hiking map feature. **Documentation:** UI wireframe, storyboards and bonus feature design changes. **Video:** Hike creation, cancellation and bonus map demonstration. | 20% | 6–8h |
+| Hezekiah Shobayo | **Implementation:** Browse Hikes, Sign Up for Hike, Cancel Sign-Up, filtering, eligibility, waitlist management, related controllers, frontend pages and contracts. **Documentation:** Executive summary and references. **Video:** Hike browsing, filtering, sign-up, waitlisting and waitlist promotion. | 20% | 6–8h |
+| Lina El Yacoubi | **Implementation:** NCC trail data adapter, weather and email services, external service fallbacks, Close Hike and Send Hike Reminder schedulers, manual trigger endpoints, admin frontend and contracts. **Documentation:** Unavailability of external services, generative AI declaration and manual trigger instructions for the README. **Video:** Hike closure, reminders and behaviour when the weather service is unavailable. | 20% | 6–8h |
+| **Total** | | **100%** | **30–40h** |
+
 
 ## 4. Assumptions
 
