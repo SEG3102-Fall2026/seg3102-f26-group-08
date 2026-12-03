@@ -23,14 +23,25 @@ export const routes: Routes = [
     loadComponent: () => import('./features/admin/admin-hikes/admin-hikes.component').then((m) => m.AdminHikesComponent) },
 
   // Person 1
-  { path: 'login', title: 'Sign in', loadComponent: placeholder, data: { title: 'Sign in', owner: 'Person 1' } },
+  {
+    path: 'login',
+    title: 'Sign in',
+    loadComponent: () =>
+      import('./features/auth/login.component').then((m) => m.LoginComponent)
+  },
   {path: 'register', title: 'Register', loadComponent: () =>
       import('./features/auth/register.component').then((m) => m.RegisterComponent),},
   { path: 'profile', title: 'My profile', canActivate: [roleGuard('HIKER')],
     loadComponent: () =>
       import('./features/profile/profile.component').then((m) => m.ProfileComponent) },
-  { path: 'admin/hikers', title: 'Hikers', canActivate: [roleGuard('ADMIN')], loadComponent: placeholder,
-    data: { title: 'Hikers', owner: 'Person 1' } },
+  {
+    path: 'admin/hikers',
+    title: 'Hiker Management',
+    canActivate: [roleGuard('ADMIN')],
+    loadComponent: () =>
+      import('./features/admin/admin-hikers/admin-hikers.component')
+        .then((m) => m.AdminHikersComponent)
+  },
 
   // Person 2
   { path: 'admin/reports', title: 'Trail usage report', canActivate: [roleGuard('ADMIN')], loadComponent: placeholder,

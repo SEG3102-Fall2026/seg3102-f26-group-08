@@ -128,4 +128,9 @@ class HikerFacade(
         val hikerId = hikerResolver.resolveValidHikerId(actor) ?: return null
         return hikers.findById(hikerId)
     }
+
+    fun allHikers(actor: AuthenticatedActor): List<Hiker>? {
+        if (!administratorAuthority.isAdministrator(actor)) return null
+        return hikers.findAll()
+    }
 }

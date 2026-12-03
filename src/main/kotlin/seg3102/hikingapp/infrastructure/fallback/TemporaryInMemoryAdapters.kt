@@ -83,6 +83,9 @@ class TemporaryInMemoryAdapters {
             override fun findById(id: UUID): Hiker? =
                 store.hikers[id]
 
+            override fun findAll(): List<Hiker> =
+                store.hikers.values.toList()
+
             override fun findByEmail(email: String): Hiker? =
                 store.hikers.values.find {
                     it.email.equals(email, ignoreCase = true)

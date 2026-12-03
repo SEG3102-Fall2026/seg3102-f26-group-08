@@ -1,0 +1,152 @@
+<div class="admin-hikers-page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">ADMINISTRATION</span>
+      <h1>Hiker Management</h1>
+      <p>Manage registered hikers, memberships, and organizer certifications.</p>
+    </div>
+
+    <button type="button" class="refresh-button"
+            (click)="loadHikers()" [disabled]="loading()">
+      Refresh list
+    </button>
+  </header>
+
+  @if (error()) {
+  <div class="alert error" role="alert">{{ error() }}</div>
+  }
+
+  @if (success()) {
+  <div class="alert success" role="status">{{ success() }}</div>
+  }
+
+  <section class="stats">
+    <article class="stat-card">
+      <span>Total hikers</span>
+      <strong>{{ hikers().length }}</strong>
+    </article>
+    <article class="stat-card">
+      <span>Active memberships</span>
+      <strong>{{ hikers().filter(h => h.membershipStatus === 'ACTIVE').length }}</strong>
+    </article>
+    <article class="stat-card">
+      <span>Certified organizers</span>
+      <strong>{{ hikers().filter(h => h.isOrganizer).length }}</strong>
+    </article>
+  </section>
+
+  <section class="panel">
+    <div class="section-heading">
+      <div>
+        <h2>Registered hikers</h2>
+        <p>Review hiker details and manage membership status.</p>
+      </div>
+    </div>
+
+    @if (loading()) {
+    <p class="loading">Loading hikers...</p>
+    } @else if (hikers().length === 0) {
+    <p class="empty">No registered hikers found.</p>
+    } @else {
+    <div class="table-wrapper">
+      <table>
+        <thead>
+        <tr>
+          <th>Hiker</th>
+          <th>Contact</th>
+          <th>Skill level</th>
+          <th>Membership</th>
+          <th>Organizer</th>
+        </tr>
+        </thead>
+        <tbody>
+        @for (hiker of hikers(); track hiker.id) {
+        <tr>
+          <td>
+            <strong>{{ hiker.names }}</strong>
+            <small>{{ hiker.email }}</small>
+          </td>
+          <td>
+            {{ hiker.phone }}
+            <small>{{ hiker.homeAddress }}</small>
+          </td>
+          <td>{{ hiker.skillLevel }}</td>
+          <td>
+            <select
+              [ngModel]="hiker.membershipStatus"
+              (ngModelChange)="changeMembership(hiker, $event)">
+              @for (status of membershipStatuses; track status) {
+              <option [value]="status">{{ status }}</option>
+              }
+            </select>
+          </td>
+          <td>
+            @if (hiker.isOrganizer) {
+            <span class="organizer-badge">Certified</span>
+            <small>{{ hiker.organizerLevel }}</small>
+            } @else {
+            <span class="not-certified">Not certified</span>
+            }
+          </td>
+        </tr>
+        }
+        </tbody>
+      </table>
+    </div>
+    }
+  </section>
+
+  <section class="panel certification-panel">
+    <div class="section-heading">
+      <div>
+        <h2>Record organizer certification</h2>
+        <p>Assign a certification to an existing hiker.</p>
+      </div>
+    </div>
+
+    <form [formGroup]="certificationForm" (ngSubmit)="recordCertification()">
+      <div class="form-grid">
+        <label>
+          Select hiker
+          <select formControlName="hikerId">
+            <option value="">Choose a hiker</option>
+            @for (hiker of hikers(); track hiker.id) {
+            <option [value]="hiker.id">
+              {{ hiker.names }} — {{ hiker.email }}
+            </option>
+            }
+          </select>
+        </label>
+
+        <label>
+          Certificate number
+          <input type="text" formControlName="certificateNumber"
+                 placeholder="e.g. CERT-2026-001">
+        </label>
+
+        <label>
+          Issue date
+          <input type="date" formControlName="issueDate">
+        </label>
+
+        <label>
+          Expiry date
+          <input type="date" formControlName="expiryDate">
+        </label>
+
+        <label>
+          Organizer level
+          <select formControlName="organizerLevel">
+            @for (level of skillLevels; track level) {
+            <option [value]="level">{{ level }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      <button type="submit" class="primary-button" [disabled]="saving()">
+        {{ saving() ? 'Saving...' : 'Record certification' }}
+      </button>
+    </form>
+  </section>
+</div>
