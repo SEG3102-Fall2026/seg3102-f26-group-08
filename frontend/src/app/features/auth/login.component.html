@@ -1,0 +1,53 @@
+
+<div class="login-page">
+  <div class="login-card">
+    <div class="login-heading">
+      <span class="eyebrow">CAIRN HIKING CLUB</span>
+      <h1>Welcome back</h1>
+      <p>Sign in to manage your hiking activities.</p>
+    </div>
+
+    @if (error()) {
+    <div class="error-message" role="alert">
+      {{ error() }}
+    </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="submit()">
+      <label for="email">Email address</label>
+      <input
+        id="email"
+        type="email"
+        formControlName="email"
+        placeholder="you@example.com"
+        autocomplete="email"
+      />
+
+      @if (form.controls.email.touched && form.controls.email.invalid) {
+      <small class="field-error">Enter a valid email address.</small>
+      }
+
+      <label for="password">Password</label>
+      <input
+        id="password"
+        type="password"
+        formControlName="password"
+        placeholder="Enter your password"
+        autocomplete="current-password"
+      />
+
+      @if (form.controls.password.touched && form.controls.password.invalid) {
+      <small class="field-error">Password is required.</small>
+      }
+
+      <button type="submit" [disabled]="loading()">
+        {{ loading() ? 'Signing in...' : 'Sign in' }}
+      </button>
+    </form>
+
+    <p class="register-link">
+      Don't have an account?
+      <a routerLink="/register">Create an account</a>
+    </p>
+  </div>
+</div>

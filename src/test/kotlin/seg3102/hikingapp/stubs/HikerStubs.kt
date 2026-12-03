@@ -20,6 +20,9 @@ class InMemoryHikerRepository : HikerRepository {
 
     override fun findById(id: UUID): Hiker? = records[id]?.let { copyOf(it) }
 
+    override fun findAll(): List<Hiker> =
+        records.values.map { copyOf(it) }
+
     override fun save(hiker: Hiker) {
         records[hiker.id] = copyOf(hiker)
     }

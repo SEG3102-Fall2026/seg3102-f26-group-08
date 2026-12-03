@@ -28,7 +28,20 @@ class HikerFacade(
             val invitation = services.invitations.findByCode(info.invitationCode)
             val emailExists = hikers.existsByEmail(info.email)
             val now = java.time.ZonedDateTime.now(clock)
-            if (!services.validation.validate(info, invitation, emailExists, now.toLocalDate())) {
+            val valid = services.validation.validate(
+                info, invitation, emailExists, now.toLocalDate()
+            )
+            if (!valid) {
+                println("REGISTRATION DEBUG:")
+                println("Invitation found: ${invitation != null}")
+                println("Invitation used: ${invitation?.used}")
+                println("Email already exists: $emailExists")
+                println("Invitation code received: '${info.invitationCode}'")
+                println("Waiver accepted: ${info.waiverAccepted}")
+                println("Date of birth: ${info.dateOfBirth}")
+                println("Today: ${now.toLocalDate()}")
+                println("Guardian name provided: ${!info.guardianName.isNullOrBlank()}")
+                println("Guardian waiver accepted: ${info.guardianWaiverAccepted}")
                 return@atomic null
             }
             val newHiker = services.factory.create(info, now)
@@ -114,5 +127,10 @@ class HikerFacade(
     fun hikerFor(actor: AuthenticatedActor): Hiker? {
         val hikerId = hikerResolver.resolveValidHikerId(actor) ?: return null
         return hikers.findById(hikerId)
+    }
+
+    fun allHikers(actor: AuthenticatedActor): List<Hiker>? {
+        if (!administratorAuthority.isAdministrator(actor)) return null
+        return hikers.findAll()
     }
 }

@@ -90,12 +90,18 @@ class HikerContractFixture {
     val calls = mutableListOf<String>()
     var failAtCommit = false
     private val repository = object : HikerRepository {
-        override fun findById(id: UUID): Hiker? = hikers.find(id)?.toDomain()
+        override fun findById(id: UUID): Hiker? =
+            hikers.find(id)?.toDomain()
         override fun findByEmail(email: String): Hiker? {
             calls += "existsByEmail"
             return hikers.byEmail(email)?.toDomain()
         }
-        override fun save(hiker: Hiker) { calls += "hiker.save"; hikers.save(hiker.toRecord()) }
+        override fun findAll(): List<Hiker> =
+            hikers.records.keys.mapNotNull { id -> hikers.find(id)?.toDomain() }
+        override fun save(hiker: Hiker) {
+            calls += "hiker.save"
+            hikers.save(hiker.toRecord())
+        }
     }
     private fun facade(): HikerFacade = HikerFacade(repository, object : AdministratorAuthority {
         override fun isAdministrator(actor: AuthenticatedActor) = false
