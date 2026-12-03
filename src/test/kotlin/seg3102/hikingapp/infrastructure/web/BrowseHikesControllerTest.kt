@@ -8,6 +8,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockHttpSession
+import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
@@ -99,6 +100,91 @@ class BrowseHikesControllerTest(
             session = login.request.getSession(false) as MockHttpSession
             param("trailName", "pink")
         }.andExpect { status { isOk() }; jsonPath("$[0].eligible") { value(true) } }
+    }
+
+    @Test
+    fun `browse and public detail expose map data capacity and status`() {
+        mvc.get("/api/hikes") { param("trailName", "pink") }.andExpect {
+            status { isOk() }
+            jsonPath("$[0].trailId") { value("00000000-0000-0000-0000-00000000a001") }
+            jsonPath("$[0].meetingPoint.latitude") { value(45.4659) }
+            jsonPath("$[0].capacity") { value(2) }
+            jsonPath("$[0].status") { value("FULL") }
+        }
+        mvc.get("/api/hikes/00000000-0000-0000-0000-00000000c001").andExpect {
+            status { isOk() }
+            jsonPath("$.title") { value("Pink Lake morning loop") }
+            jsonPath("$.trailId") { value("00000000-0000-0000-0000-00000000a001") }
+            jsonPath("$.meetingPoint.latitude") { value(45.4659) }
+            jsonPath("$.meetingPoint.longitude") { value(-75.8089) }
+            jsonPath("$.capacity") { value(2) }
+            jsonPath("$.remainingSpots") { value(0) }
+            jsonPath("$.status") { value("FULL") }
+            jsonPath("$.eligible") { value(false) }
+        }
+    }
+
+    @Test
+    fun `detail preserves an absent meeting point for the map trail start fallback`() {
+        mvc.get("/api/hikes/00000000-0000-0000-0000-00000000c002").andExpect {
+            status { isOk() }
+            jsonPath("$.trailId") { value("00000000-0000-0000-0000-00000000a002") }
+            jsonPath("$.meetingPoint") { value(null as Any?) }
+            jsonPath("$.capacity") { value(10) }
+            jsonPath("$.status") { value("OPEN") }
+        }
+    }
+
+    @Test
+    fun `unknown past closed and cancelled hikes are not public details`() {
+        listOf("0000000000ff", "00000000012d", "00000000012e").forEach { suffix ->
+            mvc.get("/api/hikes/00000000-0000-0000-0000-$suffix").andExpect {
+                status { isNotFound() }
+                jsonPath("$.message") { exists() }
+            }
+        }
+        mvc.get("/api/hikes/not-a-uuid").andExpect { status { isBadRequest() } }
+    }
+
+    @Test
+    @DirtiesContext
+    fun `detail uses session skill eligibility and keeps ineligible hikes visible`() {
+        fun login(email: String): MockHttpSession {
+            val response = mvc.post("/api/auth/login") {
+                contentType = MediaType.APPLICATION_JSON
+                content = """{"email":"$email","password":"abcd1234"}"""
+            }.andExpect { status { isOk() } }.andReturn()
+            return response.request.getSession(false) as MockHttpSession
+        }
+        val start = LocalDateTime.now(clock).toLocalDate().plusDays(30)
+        val created = mvc.post("/api/hikes") {
+            session = login("organizer@cairn.example")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"trailId":"00000000-0000-0000-0000-00000000a003","title":"Advanced hike",
+                "description":"Skill eligibility fixture","startTime":"${start}T09:00",
+                "expectedDurationMinutes":120,"registrationDeadline":"${start.minusDays(1)}T09:00","capacity":5}"""
+        }.andExpect { status { isCreated() } }.andReturn()
+        val id = mapper.readTree(created.response.contentAsString)["hikeId"].asText()
+        val dana = login("dana@cairn.example")
+        mvc.get("/api/hikes/organized") { session = dana }.andExpect { status { isForbidden() } }
+        mvc.get("/api/hikes/$id") { session = dana }.andExpect {
+            status { isOk() }
+            jsonPath("$.eligible") { value(false) }
+        }
+        mvc.get("/api/hikes/$id") { session = login("hiker@cairn.example") }.andExpect {
+            status { isOk() }
+            jsonPath("$.eligible") { value(true) }
+        }
+        mvc.get("/api/hikes/$id") { session = login("admin@cairn.example") }.andExpect {
+            status { isOk() }
+            jsonPath("$.eligible") { value(false) }
+        }
+        mvc.post("/api/hikes/$id/cancel") {
+            session = login("organizer@cairn.example")
+            contentType = MediaType.APPLICATION_JSON
+            content = """{"reason":"Testing unavailable public details"}"""
+        }.andExpect { status { isOk() } }
+        mvc.get("/api/hikes/$id").andExpect { status { isNotFound() } }
     }
 
     @Test

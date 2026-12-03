@@ -7,6 +7,10 @@ import { BrowseHike, SkillLevel } from '../models/hike.models';
 export class BrowseHikesService {
   private readonly http = inject(HttpClient);
 
+  details(hikeId: string): Observable<BrowseHike> {
+    return this.http.get<BrowseHike>(`/api/hikes/${encodeURIComponent(hikeId)}`);
+  }
+
   browse(filters: { trailName?: string; startDate?: string; difficulty?: SkillLevel } = {}): Observable<BrowseHike[]> {
     let params = new HttpParams();
     const trailName = filters.trailName?.trim();

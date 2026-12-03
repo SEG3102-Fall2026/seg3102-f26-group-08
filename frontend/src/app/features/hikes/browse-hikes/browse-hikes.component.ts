@@ -1,6 +1,10 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
+import { catchError, combineLatest, of, startWith, Subject, switchMap, tap } from 'rxjs';
+import { SessionService } from '../../../core/auth/session.service';
+import { HikeMapComponent } from '../../../shared/map/hike-map.component';
 import { FormsModule } from '@angular/forms';
 import { readError } from '../../../core/api/api-error';
 import { BrowseHike, SkillLevel } from '../../../core/models/hike.models';
@@ -12,13 +16,15 @@ import { DifficultyPipe, DurationPipe } from '../../../shared/pipes/labels.pipe'
 @Component({
   selector: 'app-browse-hikes',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DatePipe, PageHeaderComponent, AlertComponent, DifficultyPipe, DurationPipe],
+  imports: [FormsModule, DatePipe, RouterLink, PageHeaderComponent, AlertComponent, DifficultyPipe, DurationPipe, HikeMapComponent],
   templateUrl: './browse-hikes.component.html',
   styleUrl: './browse-hikes.component.scss',
 })
 export class BrowseHikesComponent {
   private readonly api = inject(BrowseHikesService);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly reload = new Subject<void>();
+  protected readonly session = inject(SessionService);
+  protected readonly openMaps = signal<ReadonlySet<string>>(new Set());
 
   protected readonly hikes = signal<BrowseHike[]>([]);
   protected readonly loading = signal(false);
@@ -28,25 +34,36 @@ export class BrowseHikesComponent {
   };
 
   constructor() {
-    this.load();
+    combineLatest([this.reload.pipe(startWith(undefined)), toObservable(this.session.user)])
+      .pipe(
+        tap(() => {
+          this.loading.set(true);
+          this.loadError.set(null);
+          this.openMaps.set(new Set());
+        }),
+        switchMap(() => this.api.browse({ ...this.filters, difficulty: this.filters.difficulty || undefined }).pipe(
+          catchError((error) => {
+            this.loadError.set(readError(error).message);
+            return of([]);
+          }),
+        )),
+        takeUntilDestroyed(),
+      )
+      .subscribe((hikes) => {
+        this.hikes.set(hikes);
+        this.loading.set(false);
+      });
   }
 
   protected load(): void {
-    if (this.loading()) return;
-    this.loading.set(true);
-    this.loadError.set(null);
-    this.api.browse({ ...this.filters, difficulty: this.filters.difficulty || undefined })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (hikes) => {
-          this.hikes.set(hikes);
-          this.loading.set(false);
-        },
-        error: (error) => {
-          this.loadError.set(readError(error).message);
-          this.loading.set(false);
-        },
-      });
+    if (!this.loading()) this.reload.next();
+  }
+
+  protected toggleMap(hikeId: string): void {
+    const next = new Set(this.openMaps());
+    if (next.has(hikeId)) next.delete(hikeId);
+    else next.add(hikeId);
+    this.openMaps.set(next);
   }
 
   protected clearFilters(): void {

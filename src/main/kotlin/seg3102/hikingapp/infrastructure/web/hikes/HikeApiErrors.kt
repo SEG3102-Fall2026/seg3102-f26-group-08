@@ -30,7 +30,7 @@ class HikeForbiddenException(message: String) : RuntimeException(message)
  * 400 invalid input, 401 not signed in, 403 not allowed, 404 unknown hike or trail,
  * 409 hike state prevents the change, 422 the domain rejected a valid request.
  */
-@RestControllerAdvice(assignableTypes = [HikeController::class, AdminHikeController::class, TrailController::class])
+@RestControllerAdvice(assignableTypes = [HikeController::class, AdminHikeController::class, BrowseHikesController::class, TrailController::class])
 class HikeApiExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException::class)

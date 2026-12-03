@@ -1,6 +1,7 @@
 package seg3102.hikingapp.domain.HikeDiscoveryandMatching
 
 import seg3102.hikingapp.application.dtos.queries.SkillLevel
+import seg3102.hikingapp.domain.HikeManagement.MeetingPoint
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -24,7 +25,9 @@ data class HikeListing(
     val organizerName: String,
     val capacity: Int,
     val confirmedParticipants: Int,
-    val status: HikeListingStatus
+    val status: HikeListingStatus,
+    val trailId: UUID,
+    val meetingPoint: MeetingPoint? = null
 ) {
     fun remainingSpots(): Int = maxOf(0, capacity - confirmedParticipants)
 

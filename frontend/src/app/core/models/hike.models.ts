@@ -33,6 +33,10 @@ export interface BrowseHike {
   organizerName: string;
   remainingSpots: number;
   eligible: boolean;
+  trailId: string;
+  meetingPoint: Coordinates | null;
+  capacity: number;
+  status: HikeStatus;
 }
 
 /** Body of POST /api/hikes. Times are local club time, as typed in a datetime-local input. */

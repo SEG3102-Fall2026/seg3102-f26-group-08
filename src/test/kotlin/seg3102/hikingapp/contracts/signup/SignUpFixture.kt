@@ -259,7 +259,8 @@ class SignUpFixture {
                 organizerName = "Organizer",
                 capacity = capacity,
                 confirmedParticipants = confirmed,
-                status = if (confirmed >= capacity) HikeListingStatus.FULL else HikeListingStatus.OPEN
+                status = if (confirmed >= capacity) HikeListingStatus.FULL else HikeListingStatus.OPEN,
+                trailId = hike.trailId
             )
         )
 

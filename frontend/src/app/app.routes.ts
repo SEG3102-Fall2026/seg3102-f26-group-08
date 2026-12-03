@@ -50,6 +50,10 @@ export const routes: Routes = [
   { path: 'admin/triggers', title: 'Scheduled jobs', canActivate: [roleGuard('ADMIN')], loadComponent: placeholder,
     data: { title: 'Scheduled jobs', owner: 'Person 5' } },
 
+  // Public hike details (keep after the specific /hikes/new and /hikes/organized routes).
+  { path: 'hikes/:hikeId', title: 'Hike details',
+    loadComponent: () => import('./features/hikes/hike-detail/hike-detail.component').then((m) => m.HikeDetailComponent) },
+
   // Shared
   { path: 'sign-in-required', title: 'Sign in required', loadComponent: placeholder,
     data: { title: 'Sign in required', message: 'Sign in to open this page.' } },

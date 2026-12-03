@@ -45,6 +45,9 @@
     </div>
   } @else {
     <p class="muted" role="status">{{ hikes().length }} hike{{ hikes().length === 1 ? '' : 's' }} found · Earliest first</p>
+    @if (session.hasRole('HIKER')) {
+      <p class="muted">Skill match only. Membership, deadlines and other registration rules still apply.</p>
+    }
     <div class="stack">
       @for (hike of hikes(); track hike.hikeId) {
         <article class="card" [attr.aria-labelledby]="'hike-' + hike.hikeId">
@@ -55,6 +58,11 @@
             </span>
           </div>
           <p class="meta">{{ hike.trailName }} · {{ hike.difficulty | difficulty }}</p>
+          @if (session.hasRole('HIKER')) {
+            <p class="skill-badge" [class.above-skill]="!hike.eligible" data-testid="skill-badge">
+              {{ hike.eligible ? 'Skill eligible' : 'Above your skill range' }}
+            </p>
+          }
           <p>{{ hike.description }}</p>
           <dl class="details">
             <div><dt>Starts</dt><dd>{{ hike.startTime | date: 'EEE, MMM d, y, h:mm a' }}</dd></div>
@@ -62,6 +70,16 @@
             <div><dt>Organizer</dt><dd>{{ hike.organizerName }}</dd></div>
             <div><dt>Sign-ups close</dt><dd>{{ hike.registrationDeadline | date: 'EEE, MMM d, y, h:mm a' }}</dd></div>
           </dl>
+          <div class="row hike-actions">
+            <a class="btn btn-primary" [routerLink]="['/hikes', hike.hikeId]">View details</a>
+            <button type="button" class="btn" data-testid="toggle-map" (click)="toggleMap(hike.hikeId)"
+                    [attr.aria-expanded]="openMaps().has(hike.hikeId)" [attr.aria-controls]="'map-' + hike.hikeId">
+              {{ openMaps().has(hike.hikeId) ? 'Hide map' : 'View map' }}
+            </button>
+          </div>
+          @if (openMaps().has(hike.hikeId)) {
+            <app-hike-map class="map" [id]="'map-' + hike.hikeId" [trailId]="hike.trailId" [meetingPoint]="hike.meetingPoint" />
+          }
         </article>
       }
     </div>
