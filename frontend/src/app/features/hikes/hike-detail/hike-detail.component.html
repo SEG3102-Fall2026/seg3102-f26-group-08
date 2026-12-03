@@ -1,5 +1,15 @@
 <a class="back-link" routerLink="/" data-testid="back-to-browse">← Back to browse hikes</a>
 
+@if (registration(); as result) {
+  <app-alert kind="success">
+    @if (result.status === 'CONFIRMED') {
+      You are confirmed for this hike.
+    } @else {
+      You joined the waitlist at position {{ result.waitlistPosition }}.
+    }
+  </app-alert>
+}
+
 @if (loading()) {
   <p role="status" aria-busy="true">Loading hike...</p>
 } @else if (loadError()) {
@@ -28,9 +38,18 @@
       <p class="skill-badge" [class.above-skill]="!hike.eligible" data-testid="skill-badge">
         {{ hike.eligible ? 'Skill eligible' : 'Above your skill range' }}
       </p>
-      <p class="muted">Skill match only. Membership, deadlines and other registration rules still apply.</p>
+      <p class="muted" id="skill-help">Skill match only. Membership, deadlines and other registration rules still apply.</p>
+      @if (registrationError()) {
+        <app-alert kind="error">{{ registrationError() }}</app-alert>
+      }
+      @if (!registration()) {
+        <button type="button" class="btn btn-primary" data-testid="register" (click)="register()"
+                [disabled]="submitting() || !hike.eligible" [attr.aria-busy]="submitting()" aria-describedby="skill-help">
+          {{ submitting() ? 'Joining...' : hike.remainingSpots === 0 ? 'Join waitlist' : 'Sign up for hike' }}
+        </button>
+      }
     } @else if (!session.isSignedIn()) {
-      <p><a routerLink="/login" data-testid="sign-in">Sign in</a> to see whether this hike matches your skill level.</p>
+      <p><a routerLink="/login" data-testid="sign-in">Sign in</a> to check your skill eligibility and join this hike.</p>
     }
   </article>
 

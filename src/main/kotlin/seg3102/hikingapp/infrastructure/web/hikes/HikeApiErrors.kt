@@ -8,6 +8,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import seg3102.hikingapp.infrastructure.web.NotAuthenticatedException
+import seg3102.hikingapp.domain.SignUpandWaitlistManagement.SignUpRejectedException
+import seg3102.hikingapp.domain.SignUpandWaitlistManagement.SignUpRejection
 import seg3102.hikingapp.infrastructure.web.trails.TrailController
 import seg3102.hikingapp.infrastructure.web.trails.TrailNotFoundException
 import java.util.UUID
@@ -30,7 +32,7 @@ class HikeForbiddenException(message: String) : RuntimeException(message)
  * 400 invalid input, 401 not signed in, 403 not allowed, 404 unknown hike or trail,
  * 409 hike state prevents the change, 422 the domain rejected a valid request.
  */
-@RestControllerAdvice(assignableTypes = [HikeController::class, AdminHikeController::class, BrowseHikesController::class, TrailController::class])
+@RestControllerAdvice(assignableTypes = [HikeController::class, AdminHikeController::class, BrowseHikesController::class, SignUpController::class, TrailController::class])
 class HikeApiExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException::class)
@@ -58,6 +60,18 @@ class HikeApiExceptionHandler {
 
     @ExceptionHandler(HikeConflictException::class)
     fun conflict(e: HikeConflictException) = error(HttpStatus.CONFLICT, e.message!!)
+
+    @ExceptionHandler(SignUpRejectedException::class)
+    fun signUpRejected(e: SignUpRejectedException): ResponseEntity<ApiError> {
+        val status = when (e.reason) {
+            SignUpRejection.HIKE_NOT_FOUND -> HttpStatus.NOT_FOUND
+            SignUpRejection.HIKER_REQUIRED, SignUpRejection.INACTIVE_MEMBERSHIP,
+            SignUpRejection.OWN_HIKE, SignUpRejection.NOT_ELIGIBLE -> HttpStatus.FORBIDDEN
+            SignUpRejection.REGISTRATION_CLOSED, SignUpRejection.DEADLINE_PASSED,
+            SignUpRejection.ALREADY_REGISTERED -> HttpStatus.CONFLICT
+        }
+        return error(status, e.reason.message)
+    }
 
     @ExceptionHandler(HikeRejectedException::class)
     fun rejected(e: HikeRejectedException) = error(HttpStatus.UNPROCESSABLE_ENTITY, e.message!!)

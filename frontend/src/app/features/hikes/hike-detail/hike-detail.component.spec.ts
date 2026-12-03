@@ -146,6 +146,120 @@ describe('Hike details page', () => {
     expect(harness.routeNativeElement!.textContent).toContain(hike.title);
   });
 
+  async function readyToJoin(overrides: Partial<BrowseHike> = {}): Promise<void> {
+    await login(['HIKER']);
+    await harness.navigateByUrl('/hikes/hike-1');
+    http.expectOne('/api/hikes/hike-1').flush({ ...hike, eligible: true, ...overrides });
+    await loadMap();
+  }
+
+  it('does not offer registration to visitors or admin-only accounts', async () => {
+    await harness.navigateByUrl('/hikes/hike-1');
+    http.expectOne('/api/hikes/hike-1').flush(hike);
+    await loadMap();
+    expect(element('[data-testid="register"]')).toBeNull();
+    await login(['ADMIN']);
+    http.expectOne('/api/hikes/hike-1').flush(hike);
+    await harness.fixture.whenStable();
+    expect(element('[data-testid="register"]')).toBeNull();
+  });
+
+  it('confirms a registration once and refreshes the remaining spaces', async () => {
+    await readyToJoin();
+    const button = element<HTMLButtonElement>('[data-testid="register"]');
+    expect(button.textContent).toContain('Sign up for hike');
+    button.click();
+    button.click();
+    await harness.fixture.whenStable();
+    expect(button.disabled).toBe(true);
+    const request = http.expectOne('/api/hikes/hike-1/sign-ups');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({});
+    request.flush({ signUpId: 'signup-1', hikeId: 'hike-1', status: 'CONFIRMED', waitlistPosition: null });
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement!.textContent).toContain('You are confirmed');
+    http.expectOne('/api/hikes/hike-1').flush({ ...hike, eligible: true, remainingSpots: 2 });
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement!.textContent).toContain('2 of 5 spots remaining');
+    expect(element('[data-testid="register"]')).toBeNull();
+  });
+
+  it('offers the waitlist for a full hike and displays the returned queue position', async () => {
+    await readyToJoin({ status: 'FULL', remainingSpots: 0 });
+    const button = element<HTMLButtonElement>('[data-testid="register"]');
+    expect(button.textContent).toContain('Join waitlist');
+    button.click();
+    http.expectOne('/api/hikes/hike-1/sign-ups').flush({
+      signUpId: 'signup-2', hikeId: 'hike-1', status: 'WAITLISTED', waitlistPosition: 2,
+    });
+    await harness.fixture.whenStable();
+    http.expectOne('/api/hikes/hike-1').flush({ ...hike, eligible: true, status: 'FULL', remainingSpots: 0 });
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement!.textContent).toContain('waitlist at position 2');
+    expect(element('[data-testid="register"]')).toBeNull();
+  });
+
+  it('keeps an above-skill hiker from submitting through the UI', async () => {
+    await readyToJoin({ eligible: false });
+    const button = element<HTMLButtonElement>('[data-testid="register"]');
+    expect(button.disabled).toBe(true);
+    button.click();
+    http.expectNone('/api/hikes/hike-1/sign-ups');
+  });
+
+  it('displays a backend rejection and permits another attempt without claiming success', async () => {
+    await readyToJoin();
+    element<HTMLButtonElement>('[data-testid="register"]').click();
+    http.expectOne('/api/hikes/hike-1/sign-ups').flush({ message: 'You already have an active sign-up for this hike.' },
+      { status: 409, statusText: 'Conflict' });
+    await harness.fixture.whenStable();
+    expect(element('[role="alert"]').textContent).toContain('already have an active sign-up');
+    expect(harness.routeNativeElement!.textContent).not.toContain('You are confirmed');
+    expect(element<HTMLButtonElement>('[data-testid="register"]').disabled).toBe(false);
+    http.expectNone('/api/hikes/hike-1');
+  });
+
+  it('preserves saved confirmation if refreshing the hike fails', async () => {
+    await readyToJoin();
+    element<HTMLButtonElement>('[data-testid="register"]').click();
+    http.expectOne('/api/hikes/hike-1/sign-ups').flush({
+      signUpId: 'signup-1', hikeId: 'hike-1', status: 'CONFIRMED', waitlistPosition: null,
+    });
+    await harness.fixture.whenStable();
+    http.expectOne('/api/hikes/hike-1').flush({}, { status: 500, statusText: 'Server error' });
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement!.textContent).toContain('You are confirmed');
+    expect(element('[role="alert"]').textContent).toContain('Something went wrong');
+    http.expectNone('/api/hikes/hike-1/sign-ups');
+  });
+
+  it('discards pending registration feedback when navigating to another hike', async () => {
+    await readyToJoin();
+    element<HTMLButtonElement>('[data-testid="register"]').click();
+    const pending = http.expectOne('/api/hikes/hike-1/sign-ups');
+    await harness.navigateByUrl('/hikes/hike-2');
+    expect(pending.cancelled).toBe(true);
+    http.expectOne('/api/hikes/hike-2').flush({ ...hike, hikeId: 'hike-2', title: 'Other hike', eligible: true });
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement!.textContent).not.toContain('You are confirmed');
+    expect(element<HTMLButtonElement>('[data-testid="register"]').disabled).toBe(false);
+  });
+
+  it('discards pending registration feedback after sign out', async () => {
+    await readyToJoin();
+    element<HTMLButtonElement>('[data-testid="register"]').click();
+    const pending = http.expectOne('/api/hikes/hike-1/sign-ups');
+    const logout = TestBed.inject(SessionService).signOut();
+    http.expectOne('/api/auth/logout').flush({});
+    await logout;
+    await harness.fixture.whenStable();
+    expect(pending.cancelled).toBe(true);
+    http.expectOne('/api/hikes/hike-1').flush(hike);
+    await harness.fixture.whenStable();
+    expect(element('[data-testid="register"]')).toBeNull();
+    expect(element('[data-testid="sign-in"]')).not.toBeNull();
+  });
+
   it('reloads a reused detail route and cancels requests for the previous hike', async () => {
     await harness.navigateByUrl('/hikes/hike-1');
     const old = http.expectOne('/api/hikes/hike-1');

@@ -39,6 +39,13 @@ export interface BrowseHike {
   status: HikeStatus;
 }
 
+export interface HikeSignUpResult {
+  signUpId: string;
+  hikeId: string;
+  status: 'CONFIRMED' | 'WAITLISTED';
+  waitlistPosition: number | null;
+}
+
 /** Body of POST /api/hikes. Times are local club time, as typed in a datetime-local input. */
 export interface CreateHikeRequest {
   trailId: string;

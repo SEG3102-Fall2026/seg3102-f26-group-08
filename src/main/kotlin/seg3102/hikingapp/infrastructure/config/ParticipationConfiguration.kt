@@ -29,6 +29,8 @@ class ParticipationConfiguration {
         private val delegate = SignUpForHikeApplication(facade, email)
         override fun signUpForHike(actor: AuthenticatedActor, signUpInfo: SignUpForHikeDto) =
             tx.atomic(signUpInfo.hikeId) { delegate.signUpForHike(actor, signUpInfo) }
+        override fun registerForHike(actor: AuthenticatedActor, signUpInfo: SignUpForHikeDto) =
+            tx.atomic(signUpInfo.hikeId) { delegate.registerForHike(actor, signUpInfo) }
     }
     @Bean fun cancelSignUpApplication(facade: CancelSignUpFacade, @Lazy email: SignUpEmailService,
         signUps: SignUpRepository, tx: HikeWriteTransaction): CancelSignUp = object : CancelSignUp {
