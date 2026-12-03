@@ -75,7 +75,7 @@ The domain and application layers only store coordinates and don't know about th
 
 ## Generative AI declaration
 
-Alae Kabir: I used OpenAI ChatGPT (GPT-6) to help implement the Security and Hiker Account Management functionality. I asked it to follow the existing project structure and application contracts, and to help implement Spring Security, email and password authentication, session management, BCrypt password hashing, and authenticated actor resolution. I also used it to implement hiker registration, personal information updates, administrator-only membership status and certification updates, and the corresponding Angular login, registration, profile, and administrator pages. I reviewed and tested the generated code, resolved compilation and integration issues, and verified the implementation by running `.\gradlew test` successfully and manually testing registration, login, session persistence, profile updates, membership status changes, certification updates, and role-based access restrictions.
+Alae Kabir: I used ChatGPT (GPT-6) to help implement the Security and Hiker Account Management functionality. I asked it to follow the existing project structure and application contracts, and to help implement Spring Security, email and password authentication, session management, BCrypt password hashing, and authenticated actor resolution. I also used it to implement hiker registration, personal information updates, administrator-only membership status and certification updates, and the corresponding Angular login, registration, profile, and administrator pages. I reviewed and tested the generated code, resolved compilation and integration issues, and verified the implementation by running `.\gradlew test` successfully and manually testing registration, login, session persistence, profile updates, membership status changes, certification updates, and role-based access restrictions.
 
 Lina El Yacoubi:
 
@@ -83,4 +83,4 @@ Ipinoluwa Hezekiah Shobayo:
 
 Joshua Fong Suk Koon:
 
-Sonja Jovic:
+Sonja Jovic: I used ChatGPT (GPT-6.2) to help with the implementation of my code. This included database persistence, trail usage reporting, Docker deployment and documentation. I verified the implementation by running the Gradle tests, Cucumber contracts, Angular build, Docker Compose, and manually testing report generation and database persistence.
