@@ -11,6 +11,10 @@ export class HikeSignUpsService {
     return this.http.get<MySignUp[]>('/api/hikers/me/sign-ups');
   }
 
+  cancel(signUpId: string): Observable<void> {
+    return this.http.post<void>(`/api/sign-ups/${encodeURIComponent(signUpId)}/cancel`, {});
+  }
+
   register(hikeId: string): Observable<HikeSignUpResult> {
     return this.http.post<HikeSignUpResult>(`/api/hikes/${encodeURIComponent(hikeId)}/sign-ups`, {});
   }

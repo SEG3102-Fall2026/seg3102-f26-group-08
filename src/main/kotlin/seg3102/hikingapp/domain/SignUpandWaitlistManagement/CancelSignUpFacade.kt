@@ -21,33 +21,13 @@ class CancelSignUpFacade(
     fun cancelSignUp(
         actor: AuthenticatedActor,
         signUpId: UUID
-    ): SignUpCancellation? {
-
-        // Resolve the authenticated hiker.
-        val hiker = hikers.hikerFor(actor) ?: return null
-
-        // Find the sign-up.
-        val signUp = signUps.findById(signUpId) ?: return null
-
-        // A hiker can only cancel their own sign-up.
-        if (signUp.hikerId != hiker.id) return null
-
-        // Reject an already-cancelled sign-up.
-        if (signUp.status == SignUpStatus.CANCELLED) return null
-
-        // Retrieve the hike.
-        val hike = hikes.findById(signUp.hikeId) ?: return null
-
-        // Reject hikes that are closed or cancelled.
-        if (hike.status == HikeStatus.CLOSED ||
-            hike.status == HikeStatus.CANCELLED
-        ) return null
-
-        // Check the registration deadline.
-        val now = ZonedDateTime.now(clock)
-            .withZoneSameInstant(hike.startTime.zone)
-
-        if (!now.isBefore(hike.registrationDeadline)) return null
+    ): SignUpCancellation {
+        val hiker = hikers.hikerFor(actor) ?: throw SignUpRejectedException(SignUpRejection.HIKER_REQUIRED)
+        val signUp = signUps.findById(signUpId) ?: throw SignUpRejectedException(SignUpRejection.SIGN_UP_NOT_FOUND)
+        // Do not disclose another hiker's registration, even when its ID is known.
+        if (signUp.hikerId != hiker.id) throw SignUpRejectedException(SignUpRejection.SIGN_UP_NOT_FOUND)
+        val hike = hikes.findById(signUp.hikeId) ?: throw SignUpRejectedException(SignUpRejection.HIKE_NOT_FOUND)
+        signUp.cancellationRejection(hike, ZonedDateTime.now(clock))?.let { throw SignUpRejectedException(it) }
 
         val wasConfirmed = signUp.status == SignUpStatus.CONFIRMED
 

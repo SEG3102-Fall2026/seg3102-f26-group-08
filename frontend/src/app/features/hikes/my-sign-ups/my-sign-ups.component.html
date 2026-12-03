@@ -1,7 +1,7 @@
 <app-page-header title="My sign-ups" subtitle="Your confirmed, waitlisted and cancelled registrations, including past hikes.">
   <a class="btn" routerLink="/" data-testid="browse-hikes">Browse hikes</a>
   @if (session.hasRole('HIKER')) {
-    <button type="button" class="btn btn-primary" data-testid="refresh" [disabled]="loading()" (click)="load()">Refresh</button>
+    <button type="button" class="btn btn-primary" data-testid="refresh" [disabled]="loading() || saving() || !!pendingCancellation()" (click)="load()">Refresh</button>
   }
 </app-page-header>
 
@@ -10,6 +10,15 @@
 } @else if (!session.hasRole('HIKER')) {
   <app-alert kind="warning">A hiker account is required to view sign-ups.</app-alert>
 } @else {
+  @if (cancellationNotice()) {
+    <app-alert kind="success">{{ cancellationNotice() }}</app-alert>
+  }
+  @if (saving()) {
+    <p role="status">Cancellation is being processed. Closing the dialog will not stop the request.</p>
+  }
+  @if (cancellationError() && !pendingCancellation()) {
+    <app-alert kind="error">{{ cancellationError() }}</app-alert>
+  }
   <section aria-label="Your registrations" [attr.aria-busy]="loading()">
     @if (loading()) {
       <p role="status">Loading your sign-ups...</p>
@@ -41,14 +50,47 @@
               <div><dt>Starts</dt><dd>{{ signUp.startTime | date: 'EEE, MMM d, y, h:mm a' }}</dd></div>
               <div><dt>Registration deadline</dt><dd>{{ signUp.registrationDeadline | date: 'EEE, MMM d, y, h:mm a' }}</dd></div>
             </dl>
-            @if (signUp.detailsAvailable) {
-              <a class="btn" [routerLink]="['/hikes', signUp.hikeId]" data-testid="view-hike">View hike</a>
-            } @else {
+            <div class="row">
+              @if (signUp.detailsAvailable) {
+                <a class="btn" [routerLink]="['/hikes', signUp.hikeId]" data-testid="view-hike">View hike</a>
+              }
+              @if (signUp.cancellationUnavailableReason === null) {
+                <button type="button" class="btn btn-danger" data-testid="cancel-sign-up"
+                        [attr.aria-label]="'Cancel sign-up for ' + signUp.title"
+                        [disabled]="saving()" (click)="openCancellation(signUp)">Cancel sign-up</button>
+              }
+            </div>
+            @if (!signUp.detailsAvailable) {
               <p class="muted unavailable">Public details are not available for this hike.</p>
+            }
+            @if (signUp.cancellationUnavailableReason && signUp.status !== 'CANCELLED') {
+              <p class="muted">{{ signUp.cancellationUnavailableReason }}</p>
             }
           </article>
         }
       </div>
     }
   </section>
+
+  <app-dialog heading="Cancel this sign-up?" [open]="!!pendingCancellation()" (closed)="dismissCancellation()">
+    @if (pendingCancellation(); as signUp) {
+      <p><strong>{{ signUp.title }}</strong> on {{ signUp.trailName }},
+        {{ signUp.startTime | date: 'EEE, MMM d, y, h:mm a' }}.</p>
+      @if (signUp.status === 'WAITLISTED') {
+        <p>Your place on the waitlist will be removed.</p>
+      } @else {
+        <p>Your confirmed place will be released. The first waitlisted hiker, if any, will be promoted.</p>
+      }
+      <p>If you register again, you may join the end of the waitlist.</p>
+      @if (cancellationError()) {
+        <app-alert kind="error">{{ cancellationError() }}</app-alert>
+      }
+      <div class="row actions">
+        <button type="button" class="btn" data-testid="keep-sign-up" [disabled]="saving()"
+                (click)="dismissCancellation()">Keep sign-up</button>
+        <button type="button" class="btn btn-danger" data-testid="confirm-cancel" [disabled]="saving()"
+                (click)="cancel()">{{ saving() ? 'Cancelling...' : 'Cancel sign-up' }}</button>
+      </div>
+    }
+  </app-dialog>
 }

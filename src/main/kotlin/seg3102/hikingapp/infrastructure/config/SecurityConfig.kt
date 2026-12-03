@@ -49,6 +49,7 @@ class SecurityConfig {
                     .requestMatchers("/api/admin/**").hasRole("ADMIN")
                     .requestMatchers(HttpMethod.POST, "/api/hikes").hasAnyRole("ORGANIZER", "HIKER")
                     .requestMatchers(HttpMethod.POST, "/api/hikes/*/sign-ups").hasRole("HIKER")
+                    .requestMatchers(HttpMethod.POST, "/api/sign-ups/*/cancel").hasRole("HIKER")
                     .requestMatchers(HttpMethod.GET, "/api/hikes/organized").hasRole("ORGANIZER")
                     .requestMatchers(HttpMethod.GET, "/api/hikes/{hikeId}").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/hikes/*/cancel")

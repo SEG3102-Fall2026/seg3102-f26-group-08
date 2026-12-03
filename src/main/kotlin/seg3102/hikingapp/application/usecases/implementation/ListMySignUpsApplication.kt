@@ -36,7 +36,8 @@ class ListMySignUpsApplication(
                 waitlistPosition = signUp.waitlistPosition?.position,
                 hikeStatus = hike.status.name,
                 detailsAvailable = hike.startTime.isAfter(now) &&
-                    (hike.status == HikeStatus.OPEN || hike.status == HikeStatus.FULL)
+                    (hike.status == HikeStatus.OPEN || hike.status == HikeStatus.FULL),
+                cancellationUnavailableReason = signUp.cancellationRejection(hike, now)?.message
             )
         }.sortedBy { it.startTime.toInstant() }
     }

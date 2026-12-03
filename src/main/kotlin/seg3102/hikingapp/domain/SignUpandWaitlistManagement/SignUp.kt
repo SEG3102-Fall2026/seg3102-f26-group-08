@@ -1,5 +1,7 @@
 package seg3102.hikingapp.domain.SignUpandWaitlistManagement
 
+import seg3102.hikingapp.domain.HikeManagement.Hike
+import seg3102.hikingapp.domain.HikeManagement.HikeStatus
 import java.time.ZonedDateTime
 import java.util.UUID
 
@@ -24,6 +26,13 @@ class SignUp(
         ) {
             "Only waitlisted sign-ups can have a waitlist position."
         }
+    }
+
+    fun cancellationRejection(hike: Hike, now: ZonedDateTime): SignUpRejection? = when {
+        status == SignUpStatus.CANCELLED -> SignUpRejection.ALREADY_CANCELLED
+        hike.status == HikeStatus.CLOSED || hike.status == HikeStatus.CANCELLED -> SignUpRejection.CANCELLATION_CLOSED
+        !now.isBefore(hike.registrationDeadline) -> SignUpRejection.DEADLINE_PASSED
+        else -> null
     }
 
     fun cancel() {

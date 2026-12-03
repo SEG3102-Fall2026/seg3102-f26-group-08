@@ -50,6 +50,7 @@ export interface MySignUp {
   waitlistPosition: number | null;
   hikeStatus: HikeStatus;
   detailsAvailable: boolean;
+  cancellationUnavailableReason: string | null;
 }
 
 export interface HikeSignUpResult {

@@ -5,4 +5,5 @@ import seg3102.hikingapp.application.dtos.queries.CancelSignUpDto
 
 interface CancelSignUp {
     fun cancelSignUp(actor: AuthenticatedActor, cancellationInfo: CancelSignUpDto): Boolean
+    fun cancelRegistration(actor: AuthenticatedActor, cancellationInfo: CancelSignUpDto)
 }

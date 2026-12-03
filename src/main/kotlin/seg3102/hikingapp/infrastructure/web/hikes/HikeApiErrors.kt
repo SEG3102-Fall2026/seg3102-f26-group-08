@@ -32,7 +32,7 @@ class HikeForbiddenException(message: String) : RuntimeException(message)
  * 400 invalid input, 401 not signed in, 403 not allowed, 404 unknown hike or trail,
  * 409 hike state prevents the change, 422 the domain rejected a valid request.
  */
-@RestControllerAdvice(assignableTypes = [HikeController::class, AdminHikeController::class, BrowseHikesController::class, SignUpController::class, MySignUpsController::class, TrailController::class])
+@RestControllerAdvice(assignableTypes = [HikeController::class, AdminHikeController::class, BrowseHikesController::class, SignUpController::class, CancelSignUpController::class, MySignUpsController::class, TrailController::class])
 class HikeApiExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException::class)
@@ -64,11 +64,12 @@ class HikeApiExceptionHandler {
     @ExceptionHandler(SignUpRejectedException::class)
     fun signUpRejected(e: SignUpRejectedException): ResponseEntity<ApiError> {
         val status = when (e.reason) {
-            SignUpRejection.HIKE_NOT_FOUND -> HttpStatus.NOT_FOUND
+            SignUpRejection.HIKE_NOT_FOUND, SignUpRejection.SIGN_UP_NOT_FOUND -> HttpStatus.NOT_FOUND
             SignUpRejection.HIKER_REQUIRED, SignUpRejection.INACTIVE_MEMBERSHIP,
             SignUpRejection.OWN_HIKE, SignUpRejection.NOT_ELIGIBLE -> HttpStatus.FORBIDDEN
             SignUpRejection.REGISTRATION_CLOSED, SignUpRejection.DEADLINE_PASSED,
-            SignUpRejection.ALREADY_REGISTERED -> HttpStatus.CONFLICT
+            SignUpRejection.ALREADY_REGISTERED, SignUpRejection.ALREADY_CANCELLED,
+            SignUpRejection.CANCELLATION_CLOSED -> HttpStatus.CONFLICT
         }
         return error(status, e.reason.message)
     }

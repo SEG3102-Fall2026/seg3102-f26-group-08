@@ -5,6 +5,7 @@ import seg3102.hikingapp.application.dtos.queries.CancelSignUpDto
 import seg3102.hikingapp.application.services.SignUpEmailService
 import seg3102.hikingapp.application.usecases.CancelSignUp
 import seg3102.hikingapp.domain.SignUpandWaitlistManagement.CancelSignUpFacade
+import seg3102.hikingapp.domain.SignUpandWaitlistManagement.SignUpRejectedException
 import java.util.logging.Logger
 
 class CancelSignUpApplication(
@@ -15,11 +16,15 @@ class CancelSignUpApplication(
     override fun cancelSignUp(
         actor: AuthenticatedActor,
         cancellationInfo: CancelSignUpDto
-    ): Boolean {
-        val cancellation = cancelSignUpFacade.cancelSignUp(
-            actor,
-            cancellationInfo.signUpId
-        ) ?: return false
+    ): Boolean = try {
+        cancelRegistration(actor, cancellationInfo)
+        true
+    } catch (_: SignUpRejectedException) {
+        false
+    }
+
+    override fun cancelRegistration(actor: AuthenticatedActor, cancellationInfo: CancelSignUpDto) {
+        val cancellation = cancelSignUpFacade.cancelSignUp(actor, cancellationInfo.signUpId)
 
         // The cancellation and promotion are already saved: an email failure is logged and does not undo them.
         cancellation.promoted?.let { promoted ->
@@ -29,7 +34,6 @@ class CancelSignUpApplication(
                 logger.warning("Promotion email failed for sign-up ${promoted.id}: ${e.message}")
             }
         }
-        return true
     }
 
     companion object {

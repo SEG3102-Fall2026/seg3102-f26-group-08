@@ -13,5 +13,6 @@ data class MySignUpDto(
     val status: String,
     val waitlistPosition: Int?,
     val hikeStatus: String,
-    val detailsAvailable: Boolean
+    val detailsAvailable: Boolean,
+    val cancellationUnavailableReason: String?
 )

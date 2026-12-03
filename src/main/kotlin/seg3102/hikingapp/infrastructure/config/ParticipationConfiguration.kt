@@ -42,5 +42,10 @@ class ParticipationConfiguration {
             val hikeId = signUps.findById(cancellationInfo.signUpId)?.hikeId ?: return false
             return tx.atomic(hikeId) { delegate.cancelSignUp(actor, cancellationInfo) }
         }
+        override fun cancelRegistration(actor: AuthenticatedActor, cancellationInfo: CancelSignUpDto) {
+            val hikeId = signUps.findById(cancellationInfo.signUpId)?.hikeId
+                ?: throw SignUpRejectedException(SignUpRejection.SIGN_UP_NOT_FOUND)
+            tx.atomic(hikeId) { delegate.cancelRegistration(actor, cancellationInfo) }
+        }
     }
 }

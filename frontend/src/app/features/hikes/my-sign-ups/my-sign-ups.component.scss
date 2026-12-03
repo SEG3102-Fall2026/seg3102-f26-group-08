@@ -4,6 +4,7 @@ dt { color: var(--color-text-muted); font-size: 0.875rem; }
 dd { margin: 0; }
 .waitlist { font-weight: 600; }
 .unavailable { margin-bottom: 0; }
+.actions { justify-content: flex-end; }
 @media (max-width: 700px) {
   .details { grid-template-columns: 1fr; }
 }
