@@ -1,0 +1,54 @@
+<app-page-header title="My sign-ups" subtitle="Your confirmed, waitlisted and cancelled registrations, including past hikes.">
+  <a class="btn" routerLink="/" data-testid="browse-hikes">Browse hikes</a>
+  @if (session.hasRole('HIKER')) {
+    <button type="button" class="btn btn-primary" data-testid="refresh" [disabled]="loading()" (click)="load()">Refresh</button>
+  }
+</app-page-header>
+
+@if (!session.isSignedIn()) {
+  <app-alert><a routerLink="/login" data-testid="sign-in">Sign in</a> to view your sign-ups.</app-alert>
+} @else if (!session.hasRole('HIKER')) {
+  <app-alert kind="warning">A hiker account is required to view sign-ups.</app-alert>
+} @else {
+  <section aria-label="Your registrations" [attr.aria-busy]="loading()">
+    @if (loading()) {
+      <p role="status">Loading your sign-ups...</p>
+    } @else if (loadError()) {
+      <app-alert kind="error">
+        {{ loadError() }}
+        <button type="button" class="btn-link" data-testid="retry" (click)="load()">Try again</button>
+      </app-alert>
+    } @else if (signUps().length === 0) {
+      <div class="card" role="status">
+        <h2>No sign-ups yet</h2>
+        <p class="muted">Browse upcoming hikes to find one to join.</p>
+      </div>
+    } @else {
+      <p class="muted" role="status">{{ signUps().length }} registration{{ signUps().length === 1 ? '' : 's' }} · Ordered by hike date, earliest first</p>
+      <div class="stack">
+        @for (signUp of signUps(); track signUp.signUpId) {
+          <article class="card" [attr.aria-labelledby]="'signup-' + signUp.signUpId">
+            <h2 [id]="'signup-' + signUp.signUpId">{{ signUp.title }}</h2>
+            <p class="muted">{{ signUp.trailName }}</p>
+            <div class="row statuses">
+              <span>Registration: <app-status-badge [status]="signUp.status" /></span>
+              <span>Hike: <app-status-badge [status]="signUp.hikeStatus" /></span>
+            </div>
+            @if (signUp.status === 'WAITLISTED') {
+              <p class="waitlist">Waitlist position: {{ signUp.waitlistPosition }}</p>
+            }
+            <dl class="details">
+              <div><dt>Starts</dt><dd>{{ signUp.startTime | date: 'EEE, MMM d, y, h:mm a' }}</dd></div>
+              <div><dt>Registration deadline</dt><dd>{{ signUp.registrationDeadline | date: 'EEE, MMM d, y, h:mm a' }}</dd></div>
+            </dl>
+            @if (signUp.detailsAvailable) {
+              <a class="btn" [routerLink]="['/hikes', signUp.hikeId]" data-testid="view-hike">View hike</a>
+            } @else {
+              <p class="muted unavailable">Public details are not available for this hike.</p>
+            }
+          </article>
+        }
+      </div>
+    }
+  </section>
+}

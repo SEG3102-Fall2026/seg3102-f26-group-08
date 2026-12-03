@@ -178,6 +178,7 @@ describe('Hike details page', () => {
     request.flush({ signUpId: 'signup-1', hikeId: 'hike-1', status: 'CONFIRMED', waitlistPosition: null });
     await harness.fixture.whenStable();
     expect(harness.routeNativeElement!.textContent).toContain('You are confirmed');
+    expect(element<HTMLAnchorElement>('[data-testid="my-sign-ups-link"]').getAttribute('href')).toBe('/my-sign-ups');
     http.expectOne('/api/hikes/hike-1').flush({ ...hike, eligible: true, remainingSpots: 2 });
     await harness.fixture.whenStable();
     expect(harness.routeNativeElement!.textContent).toContain('2 of 5 spots remaining');

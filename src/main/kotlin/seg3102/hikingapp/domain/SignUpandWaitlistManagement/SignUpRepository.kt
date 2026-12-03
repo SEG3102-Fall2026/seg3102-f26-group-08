@@ -8,6 +8,8 @@ interface SignUpRepository : SignUpLookup {
 
     fun findByHikeId(hikeId: UUID): List<SignUp>
 
+    fun findByHikerId(hikerId: UUID): List<SignUp>
+
     fun findActiveByHikerAndHike(
         hikerId: UUID,
         hikeId: UUID

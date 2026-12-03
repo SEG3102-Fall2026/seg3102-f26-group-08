@@ -39,6 +39,19 @@ export interface BrowseHike {
   status: HikeStatus;
 }
 
+export interface MySignUp {
+  signUpId: string;
+  hikeId: string;
+  title: string;
+  trailName: string;
+  startTime: string;
+  registrationDeadline: string;
+  status: 'CONFIRMED' | 'WAITLISTED' | 'CANCELLED';
+  waitlistPosition: number | null;
+  hikeStatus: HikeStatus;
+  detailsAvailable: boolean;
+}
+
 export interface HikeSignUpResult {
   signUpId: string;
   hikeId: string;

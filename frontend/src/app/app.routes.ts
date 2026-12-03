@@ -11,8 +11,8 @@ export const routes: Routes = [
   // Person 4
   { path: '', pathMatch: 'full', title: 'Browse hikes',
     loadComponent: () => import('./features/hikes/browse-hikes/browse-hikes.component').then((m) => m.BrowseHikesComponent) },
-  { path: 'my-sign-ups', title: 'My sign-ups', canActivate: [roleGuard('HIKER')], loadComponent: placeholder,
-    data: { title: 'My sign-ups', owner: 'Person 4' } },
+  { path: 'my-sign-ups', title: 'My sign-ups', canActivate: [roleGuard('HIKER')],
+    loadComponent: () => import('./features/hikes/my-sign-ups/my-sign-ups.component').then((m) => m.MySignUpsComponent) },
 
   // Person 3
   { path: 'hikes/new', title: 'Create a hike', canActivate: [roleGuard('ORGANIZER')],
