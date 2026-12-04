@@ -16,7 +16,7 @@ Date: December 6, 2026
 
 ## 2. Executive Summary
 
-<!-- Person 4: complete this section. -->
+This document presents Deliverable 3 of the Cairn Hiking Event Management System (CAR-HMS) for the course instructor, project evaluators and team maintainers. It explains how an Angular user interface, Kotlin/Spring Boot web adapters, session-based security and PostgreSQL persistence integrate with the existing domain and application layers. The report records the architecture justification, implementation assumptions, user-experience design, generative AI contributions and demonstration material used to assess the system.
 
 ## 3. Team and Roles
 
@@ -55,6 +55,19 @@ The following assumptions were made for authentication, registration, and hiker 
 - Hike mutations through the shared application-command beans use a database transaction and a hike-row lock to serialize competing sign-ups, cancellations and closure. The local classroom deployment uses one backend instance; email side effects are not part of the database transaction.
 - Demo-only seed data is created once, preserving the existing sample accounts, hike IDs and map points, and adding a clearly labelled synthetic trail for reproducible reports. Actual NCC trail records are imported by the NCC adapter. The demo mode and external-service addresses are configurable through environment variables.
 - Hibernate schema update is used for this classroom deployment; a production deployment would use controlled database migrations and separately provisioned credentials.
+
+### Hiker participation and related design changes
+
+- Public browsing includes future OPEN and FULL hikes, ordered by start time. FULL hikes remain visible because hikers may join their waitlists. Trail-name matching is partial and case-insensitive; date and difficulty filters are exact.
+- The public hike-detail query reuses the browse rules. Past, CLOSED and CANCELLED hikes are unavailable through public details, while the signed-in hiker's private history still shows their saved registrations for those hikes. An unavailable public detail returns HTTP 404 rather than disclosing a hidden record.
+- A skill-eligibility badge means that the hike's difficulty is at most one level above the hiker's skill, including lower difficulties. It is not a guarantee of registration: active membership, ownership, deadline, hike status and duplicate-registration rules are checked again when joining. Visitors and administrator-only accounts are not shown a hiker skill verdict.
+- Registration ownership is derived from the authenticated session. There is at most one active registration per hiker and hike; a cancelled record is retained, and registering again creates a new record with a new place in the queue if the hike is full. Missing and other hikers' registration IDs receive the same cancellation HTTP 404 response to avoid revealing whether a private registration exists.
+- Joining and cancelling require the current instant to be strictly before the registration deadline; equality is rejected. Cancellation is also rejected for CLOSED or CANCELLED hikes. Inactive members can still read their history and cancel an otherwise cancellable registration; the active-membership restriction applies to joining.
+- Cancelling a confirmed registration promotes the first waitlisted registration and renumbers the remaining queue. Cancelling a waitlisted registration only closes the gap. Promotion updates the existing record, preserving its original sign-up time. A FULL hike reopens when a confirmed place is released and there is nobody to promote. The shared hike-row transaction described in section 5.2 protects these changes from competing requests.
+- `HikeListing` and `BrowseHikeResultDto` were extended with trail identity, structured meeting-point coordinates, capacity and status so browse/details can reuse the existing map component and show accurate availability. `BrowseHikes.hikeDetails` adds public detail lookup without putting repository access in a controller. Browse maps load on demand; details use the same map component, with the trail start as the fallback when no meeting point was chosen.
+- `ListMySignUps`, its implementation and `MySignUpDto` were added for the private history query. The existing JPA hiker lookup was exposed through `SignUpRepository.findByHikerId`, including the in-memory test implementation. The response keeps registration status separate from hike status and supplies public-detail availability and a cancellation-unavailability explanation.
+- The registration and cancellation facades now report typed, framework-independent rejection reasons. Detailed application methods (`registerForHike` and `cancelRegistration`) support precise HTTP errors; the original UUID-or-null registration and Boolean cancellation methods remain available for existing contracts. `SignUp.cancellationRejection` shares the status/deadline decision between the query and mutation, preventing inconsistent UI rules. No Spring or HTTP types were introduced into the domain or application layers.
+- Confirmation, waitlist and promotion email attempts are best effort: failures are logged without undoing participation changes. The current fallback logs the attempts rather than delivering real mail; SMTP integration remains a team integration task. Public details currently scan the small classroom browse result; a larger catalogue would need a targeted lookup rather than treating this shortcut as a scalable query design.
 
 ## 5. Architecture Justification
 
@@ -146,7 +159,7 @@ Alae Kabir: I used ChatGPT (GPT-6) to help implement the Security and Hiker Acco
 
 Lina El Yacoubi:
 
-Ipinoluwa Hezekiah Shobayo:
+Ipinoluwa Hezekiah Shobayo: I used Pi coding agent (version 1.5.2), with the session-reported model identifier `gpt-6.1-sol`, to assist with hiker participation. I asked it to inspect and reuse the existing clean-architecture layers, authentication, persistence, domain rules and shared map/UI components, then implement public browsing and filters, details and skill eligibility, confirmed/waitlisted registration, private sign-up history, and cancellation with FIFO promotion. I reviewed the changes at milestone checkpoints before committing them. It also asisted with test drafts. Verification used failing-then-passing feature tests, existing Cucumber contracts, database-backed HTTP tests, frontend tests and production builds.
 
 Joshua Fong Suk Koon:
 
@@ -160,7 +173,16 @@ Sonja Jovic: I used ChatGPT (GPT-6.2) to help with the implementation of my code
 
 ## 9. References
 
-<!-- Person 4: complete references. -->
+1. University of Ottawa, SEG 3102, Fall 2026. *Deliverable 3: Infrastructure and complete system*. Course handout, due December 6, 2026. Requirements for the report, implementation, demonstration and optional hiking-map feature.
+2. Team 8. [*CAR-HMS Deliverable 1*](deliverable-1.md). Project assumptions and use-case requirements.
+3. Team 8. [*CAR-HMS Deliverable 2*](deliverable-2.md). Existing domain/application design and use-case contracts.
+4. Angular team. [*Angular documentation*](https://angular.dev/), including [HTTP testing](https://angular.dev/guide/http/testing). Frontend components, reactive state, routing and HTTP verification.
+5. Spring team. [*Spring Boot 3.3 Reference Documentation*](https://docs.spring.io/spring-boot/3.3/reference/index.html). Backend configuration and infrastructure integration; the project declares Spring Boot 3.3.5 in `build.gradle.kts`.
+6. Spring Security team. [*Authentication Persistence and Session Management*](https://docs.spring.io/spring-security/reference/servlet/authentication/session-management.html). Server-side security-context and session mechanisms.
+7. PostgreSQL Global Development Group. [*PostgreSQL 16: Explicit Locking*](https://www.postgresql.org/docs/16/explicit-locking.html). Database locking context for serialized hike mutations.
+8. Docker. [*Docker Compose documentation*](https://docs.docker.com/compose/). Multi-container application configuration and operation.
+9. Leaflet. [*Leaflet API Reference*](https://leafletjs.com/reference.html). Existing infrastructure/UI map adapter integration.
+10. LLM Guidelines for Software Engineering. [*Declare Usage*](https://llm-guidelines.org/guidelines/declare-usage/). Guidance for disclosing AI tools, their role and verification.
 
 ## Bonus Feature: Hiking Map
 
