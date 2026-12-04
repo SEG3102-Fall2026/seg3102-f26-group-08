@@ -19,6 +19,47 @@ export interface Trail {
   route: Coordinates[];
 }
 
+/** Public discovery response (BrowseHikeResultDto); times are local club time. */
+export interface BrowseHike {
+  hikeId: string;
+  title: string;
+  description: string;
+  trailName: string;
+  difficulty: SkillLevel;
+  startTime: string;
+  expectedDurationMinutes: number;
+  registrationDeadline: string;
+  startingPoint: string;
+  organizerName: string;
+  remainingSpots: number;
+  eligible: boolean;
+  trailId: string;
+  meetingPoint: Coordinates | null;
+  capacity: number;
+  status: HikeStatus;
+}
+
+export interface MySignUp {
+  signUpId: string;
+  hikeId: string;
+  title: string;
+  trailName: string;
+  startTime: string;
+  registrationDeadline: string;
+  status: 'CONFIRMED' | 'WAITLISTED' | 'CANCELLED';
+  waitlistPosition: number | null;
+  hikeStatus: HikeStatus;
+  detailsAvailable: boolean;
+  cancellationUnavailableReason: string | null;
+}
+
+export interface HikeSignUpResult {
+  signUpId: string;
+  hikeId: string;
+  status: 'CONFIRMED' | 'WAITLISTED';
+  waitlistPosition: number | null;
+}
+
 /** Body of POST /api/hikes. Times are local club time, as typed in a datetime-local input. */
 export interface CreateHikeRequest {
   trailId: string;

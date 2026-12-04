@@ -9,10 +9,10 @@ const placeholder = () => import('./features/placeholder/placeholder.component')
  */
 export const routes: Routes = [
   // Person 4
-  { path: '', pathMatch: 'full', title: 'Browse hikes', loadComponent: placeholder,
-    data: { title: 'Browse hikes', owner: 'Person 4', message: 'Upcoming hikes with filters will appear here.' } },
-  { path: 'my-sign-ups', title: 'My sign-ups', canActivate: [roleGuard('HIKER')], loadComponent: placeholder,
-    data: { title: 'My sign-ups', owner: 'Person 4' } },
+  { path: '', pathMatch: 'full', title: 'Browse hikes',
+    loadComponent: () => import('./features/hikes/browse-hikes/browse-hikes.component').then((m) => m.BrowseHikesComponent) },
+  { path: 'my-sign-ups', title: 'My sign-ups', canActivate: [roleGuard('HIKER')],
+    loadComponent: () => import('./features/hikes/my-sign-ups/my-sign-ups.component').then((m) => m.MySignUpsComponent) },
 
   // Person 3
   { path: 'hikes/new', title: 'Create a hike', canActivate: [roleGuard('ORGANIZER')],
@@ -49,6 +49,10 @@ export const routes: Routes = [
   // Person 5
   { path: 'admin/triggers', title: 'Scheduled jobs', canActivate: [roleGuard('ADMIN')], loadComponent: placeholder,
     data: { title: 'Scheduled jobs', owner: 'Person 5' } },
+
+  // Public hike details (keep after the specific /hikes/new and /hikes/organized routes).
+  { path: 'hikes/:hikeId', title: 'Hike details',
+    loadComponent: () => import('./features/hikes/hike-detail/hike-detail.component').then((m) => m.HikeDetailComponent) },
 
   // Shared
   { path: 'sign-in-required', title: 'Sign in required', loadComponent: placeholder,

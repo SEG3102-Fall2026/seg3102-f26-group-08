@@ -1,0 +1,66 @@
+<a class="back-link" routerLink="/" data-testid="back-to-browse">← Back to browse hikes</a>
+
+@if (registration(); as result) {
+  <app-alert kind="success">
+    @if (result.status === 'CONFIRMED') {
+      You are confirmed for this hike.
+    } @else {
+      You joined the waitlist at position {{ result.waitlistPosition }}.
+    }
+    <a routerLink="/my-sign-ups" data-testid="my-sign-ups-link">View my sign-ups</a>
+  </app-alert>
+}
+
+@if (loading()) {
+  <p role="status" aria-busy="true">Loading hike...</p>
+} @else if (loadError()) {
+  <app-page-header title="Hike details" />
+  <app-alert kind="error">
+    {{ loadError() }}
+    <button type="button" class="btn-link" data-testid="retry" (click)="load()">Try again</button>
+  </app-alert>
+} @else if (hike(); as hike) {
+  <app-page-header [title]="hike.title" [subtitle]="hike.trailName">
+    <app-status-badge [status]="hike.status" />
+  </app-page-header>
+
+  <article class="card" aria-label="Hike details">
+    <p>{{ hike.description }}</p>
+    <dl class="details">
+      <div><dt>Starts</dt><dd>{{ hike.startTime | date: 'EEE, MMM d, y, h:mm a' }}</dd></div>
+      <div><dt>Duration</dt><dd>{{ hike.expectedDurationMinutes | duration }}</dd></div>
+      <div><dt>Difficulty</dt><dd>{{ hike.difficulty | difficulty }}</dd></div>
+      <div><dt>Organizer</dt><dd>{{ hike.organizerName }}</dd></div>
+      <div><dt>Availability</dt><dd>{{ hike.remainingSpots }} of {{ hike.capacity }} spots remaining</dd></div>
+      <div><dt>Sign-ups close</dt><dd>{{ hike.registrationDeadline | date: 'EEE, MMM d, y, h:mm a' }}</dd></div>
+    </dl>
+
+    @if (session.hasRole('HIKER')) {
+      <p class="skill-badge" [class.above-skill]="!hike.eligible" data-testid="skill-badge">
+        {{ hike.eligible ? 'Skill eligible' : 'Above your skill range' }}
+      </p>
+      <p class="muted" id="skill-help">Skill match only. Membership, deadlines and other registration rules still apply.</p>
+      @if (registrationError()) {
+        <app-alert kind="error">{{ registrationError() }}</app-alert>
+      }
+      @if (!registration()) {
+        <button type="button" class="btn btn-primary" data-testid="register" (click)="register()"
+                [disabled]="submitting() || !hike.eligible" [attr.aria-busy]="submitting()" aria-describedby="skill-help">
+          {{ submitting() ? 'Joining...' : hike.remainingSpots === 0 ? 'Join waitlist' : 'Sign up for hike' }}
+        </button>
+      }
+    } @else if (!session.isSignedIn()) {
+      <p><a routerLink="/login" data-testid="sign-in">Sign in</a> to check your skill eligibility and join this hike.</p>
+    }
+  </article>
+
+  <section class="card map-section" aria-labelledby="map-heading">
+    <h2 id="map-heading">Trail route and meeting point</h2>
+    @if (hike.meetingPoint; as point) {
+      <p class="muted">Meet at the marked meeting point ({{ point.latitude }}, {{ point.longitude }}).</p>
+    } @else {
+      <p class="muted">Meet at the trail starting point.</p>
+    }
+    <app-hike-map [trailId]="hike.trailId" [meetingPoint]="hike.meetingPoint" [height]="360" />
+  </section>
+}

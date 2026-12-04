@@ -29,7 +29,7 @@ class JpaHikeListingRepository(private val hikes: JpaHikeRepository, private val
         HikeListing(hike.id, hike.title, hike.description, trail.name, trail.difficulty,
             hike.startTime.toLocalDateTime(), hike.expectedDurationMinutes, hike.registrationDeadline.toLocalDateTime(),
             "${hike.meetingPoint?.latitude ?: point.latitude}, ${hike.meetingPoint?.longitude ?: point.longitude}", organizer.personalInformation.names,
-            hike.capacity, confirmed, status)
+            hike.capacity, confirmed, status, hike.trailId, hike.meetingPoint)
     }
 }
 

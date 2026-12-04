@@ -12,6 +12,7 @@ import seg3102.hikingapp.domain.HikerandOrganizerManagement.*
 import seg3102.hikingapp.domain.HikeManagement.*
 import seg3102.hikingapp.domain.HikeDiscoveryandMatching.*
 import seg3102.hikingapp.domain.SignUpandWaitlistManagement.*
+import seg3102.hikingapp.domain.TrailCatalog.TrailRepository
 import java.time.Clock
 
 /** Reuses the existing application commands; serialize sign-up mutations on the same hike row. */
@@ -25,10 +26,14 @@ class ParticipationConfiguration {
     @Bean fun cancelSignUpFacade(signUps: SignUpRepository, hikers: HikerFacade, hikes: HikeFacade, clock: Clock) =
         CancelSignUpFacade(signUps, hikers, hikes, clock)
     @Bean fun browseHikesApplication(hikers: HikerFacade, discovery: HikeDiscoveryFacade) = BrowseHikesApplication(hikers, discovery)
+    @Bean fun listMySignUpsApplication(hikers: HikerFacade, signUps: SignUpRepository, hikes: HikeRepository,
+        trails: TrailRepository, clock: Clock) = ListMySignUpsApplication(hikers, signUps, hikes, trails, clock)
     @Bean fun signUpForHikeApplication(facade: SignUpFacade, @Lazy email: SignUpEmailService, tx: HikeWriteTransaction): SignUpForHike = object : SignUpForHike {
         private val delegate = SignUpForHikeApplication(facade, email)
         override fun signUpForHike(actor: AuthenticatedActor, signUpInfo: SignUpForHikeDto) =
             tx.atomic(signUpInfo.hikeId) { delegate.signUpForHike(actor, signUpInfo) }
+        override fun registerForHike(actor: AuthenticatedActor, signUpInfo: SignUpForHikeDto) =
+            tx.atomic(signUpInfo.hikeId) { delegate.registerForHike(actor, signUpInfo) }
     }
     @Bean fun cancelSignUpApplication(facade: CancelSignUpFacade, @Lazy email: SignUpEmailService,
         signUps: SignUpRepository, tx: HikeWriteTransaction): CancelSignUp = object : CancelSignUp {
@@ -36,6 +41,11 @@ class ParticipationConfiguration {
         override fun cancelSignUp(actor: AuthenticatedActor, cancellationInfo: CancelSignUpDto): Boolean {
             val hikeId = signUps.findById(cancellationInfo.signUpId)?.hikeId ?: return false
             return tx.atomic(hikeId) { delegate.cancelSignUp(actor, cancellationInfo) }
+        }
+        override fun cancelRegistration(actor: AuthenticatedActor, cancellationInfo: CancelSignUpDto) {
+            val hikeId = signUps.findById(cancellationInfo.signUpId)?.hikeId
+                ?: throw SignUpRejectedException(SignUpRejection.SIGN_UP_NOT_FOUND)
+            tx.atomic(hikeId) { delegate.cancelRegistration(actor, cancellationInfo) }
         }
     }
 }

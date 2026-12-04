@@ -59,7 +59,8 @@ class BrowseHikesFixture {
                 organizerName = "Bea",
                 capacity = capacity,
                 confirmedParticipants = confirmed,
-                status = status
+                status = status,
+                trailId = UUID.nameUUIDFromBytes(trailName.toByteArray())
             )
         )
     }

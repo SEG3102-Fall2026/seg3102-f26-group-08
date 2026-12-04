@@ -23,43 +23,23 @@ class SignUpFacade(
     fun signUpForHike(
         actor: AuthenticatedActor,
         signUpInfo: SignUpForHikeDto
-    ): UUID? {
-
-        // Identify the authenticated hiker.
-        val hiker = hikers.hikerFor(actor) ?: return null
-
-        // Only active members can sign up.
-        if (!hiker.isActiveMember()) return null
-
-        // Retrieve the hike.
-        val hike = hikes.findById(signUpInfo.hikeId) ?: return null
-
-        // The organizer of the selected hike cannot take a participant place in it.
-        if (hike.organizerId == hiker.id) return null
-
-        // Only open or full hikes can accept registrations.
-        if (hike.status != HikeStatus.OPEN &&
-            hike.status != HikeStatus.FULL
-        ) return null
-
-        // Registration closes at the deadline.
-        val now = ZonedDateTime.now(clock)
-            .withZoneSameInstant(hike.startTime.zone)
-
-        if (!now.isBefore(hike.registrationDeadline)) return null
-
-        // Retrieve the hike listing to check its difficulty.
-        val listing = listings.findAll()
-            .find { it.hikeId == hike.id } ?: return null
-
-        // Check the hiker's skill level against the hike difficulty.
-        if (!eligibility.isEligible(hiker.skillLevel, listing.difficulty)) {
-            return null
+    ): SignUp {
+        val hiker = hikers.hikerFor(actor) ?: throw SignUpRejectedException(SignUpRejection.HIKER_REQUIRED)
+        if (!hiker.isActiveMember()) throw SignUpRejectedException(SignUpRejection.INACTIVE_MEMBERSHIP)
+        val hike = hikes.findById(signUpInfo.hikeId) ?: throw SignUpRejectedException(SignUpRejection.HIKE_NOT_FOUND)
+        if (hike.organizerId == hiker.id) throw SignUpRejectedException(SignUpRejection.OWN_HIKE)
+        if (hike.status != HikeStatus.OPEN && hike.status != HikeStatus.FULL) {
+            throw SignUpRejectedException(SignUpRejection.REGISTRATION_CLOSED)
         }
-
-        // Prevent duplicate active registrations.
+        val now = ZonedDateTime.now(clock).withZoneSameInstant(hike.startTime.zone)
+        if (!now.isBefore(hike.registrationDeadline)) throw SignUpRejectedException(SignUpRejection.DEADLINE_PASSED)
+        val listing = listings.findAll().find { it.hikeId == hike.id }
+            ?: throw SignUpRejectedException(SignUpRejection.HIKE_NOT_FOUND)
+        if (!eligibility.isEligible(hiker.skillLevel, listing.difficulty)) {
+            throw SignUpRejectedException(SignUpRejection.NOT_ELIGIBLE)
+        }
         if (signUps.findActiveByHikerAndHike(hiker.id, hike.id) != null) {
-            return null
+            throw SignUpRejectedException(SignUpRejection.ALREADY_REGISTERED)
         }
 
         // Create the sign-up.
@@ -102,9 +82,6 @@ class SignUpFacade(
             hikes.markFull(hike.id, actor.subject)
         }
 
-        return signUpId
+        return signUp
     }
-
-    /** Lets the application layer read the saved sign-up (status and waitlist position) for the result email. */
-    fun findSignUp(signUpId: UUID): SignUp? = signUps.findById(signUpId)
 }

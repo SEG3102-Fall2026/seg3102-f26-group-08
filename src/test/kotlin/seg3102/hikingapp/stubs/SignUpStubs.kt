@@ -19,6 +19,9 @@ class InMemorySignUpRepository : SignUpRepository {
     override fun findByHikeId(hikeId: UUID): List<SignUp> =
         records.values.filter { it.hikeId == hikeId }
 
+    override fun findByHikerId(hikerId: UUID): List<SignUp> =
+        records.values.filter { it.hikerId == hikerId }
+
     override fun findActiveByHikerAndHike(
         hikerId: UUID,
         hikeId: UUID

@@ -67,7 +67,7 @@ class JpaSignUpRepository(private val em: EntityManager) : SignUpRepository {
         .setParameter("hiker", hikerId).setParameter("hike", hikeId).setParameter("cancelled", SignUpStatus.CANCELLED.name)
         .resultList.firstOrNull()?.toDomain()
     override fun save(signUp: SignUp) { em.merge(signUp.toRecord()) }
-    fun findByHikerId(hikerId: UUID) = em.createQuery("select s from SignUpRecord s where s.hikerId = :id", SignUpRecord::class.java)
+    override fun findByHikerId(hikerId: UUID) = em.createQuery("select s from SignUpRecord s where s.hikerId = :id", SignUpRecord::class.java)
         .setParameter("id", hikerId).resultList.map { it.toDomain() }.sortedBy { it.signedUpAt.toInstant() }
 }
 

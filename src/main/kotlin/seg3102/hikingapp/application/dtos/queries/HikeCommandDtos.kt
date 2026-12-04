@@ -46,5 +46,9 @@ data class BrowseHikeResultDto(
     val startingPoint: String,
     val organizerName: String,
     val remainingSpots: Int,
-    val eligible: Boolean
+    val eligible: Boolean,
+    val trailId: UUID,
+    val meetingPoint: MeetingPointDto?,
+    val capacity: Int,
+    val status: String
 )
