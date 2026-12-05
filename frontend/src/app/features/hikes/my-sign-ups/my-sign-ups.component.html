@@ -1,6 +1,13 @@
-<app-page-header title="My sign-ups" subtitle="Your confirmed, waitlisted and cancelled registrations, including past hikes.">
+<app-page-header title="My sign-ups" subtitle="Your sign-ups, including past hikes. Cancelled history is hidden by default.">
   <a class="btn" routerLink="/" data-testid="browse-hikes">Browse hikes</a>
   @if (session.hasRole('HIKER')) {
+    @if (hasCancelled()) {
+      <button type="button" class="btn" data-testid="toggle-history" aria-controls="sign-up-list"
+              [attr.aria-pressed]="showCancelled()" [disabled]="saving() || !!pendingCancellation()"
+              (click)="showCancelled.set(!showCancelled())">
+        {{ showCancelled() ? 'Hide cancellation history' : 'Show cancellation history' }}
+      </button>
+    }
     <button type="button" class="btn btn-primary" data-testid="refresh" [disabled]="loading() || saving() || !!pendingCancellation()" (click)="load()">Refresh</button>
   }
 </app-page-header>
@@ -19,7 +26,7 @@
   @if (cancellationError() && !pendingCancellation()) {
     <app-alert kind="error">{{ cancellationError() }}</app-alert>
   }
-  <section aria-label="Your registrations" [attr.aria-busy]="loading()">
+  <section id="sign-up-list" aria-label="Your registrations" [attr.aria-busy]="loading()">
     @if (loading()) {
       <p role="status">Loading your sign-ups...</p>
     } @else if (loadError()) {
@@ -32,10 +39,15 @@
         <h2>No sign-ups yet</h2>
         <p class="muted">Browse upcoming hikes to find one to join.</p>
       </div>
+    } @else if (visibleSignUps().length === 0) {
+      <div class="card" role="status">
+        <h2>No active sign-ups</h2>
+        <p class="muted">Choose Show cancelled history to view your previous registrations.</p>
+      </div>
     } @else {
-      <p class="muted" role="status">{{ signUps().length }} registration{{ signUps().length === 1 ? '' : 's' }} · Ordered by hike date, earliest first</p>
+      <p class="muted" role="status">{{ visibleSignUps().length }} registration{{ visibleSignUps().length === 1 ? '' : 's' }} · Ordered by hike date, earliest first</p>
       <div class="stack">
-        @for (signUp of signUps(); track signUp.signUpId) {
+        @for (signUp of visibleSignUps(); track signUp.signUpId) {
           <article class="card" [attr.aria-labelledby]="'signup-' + signUp.signUpId">
             <h2 [id]="'signup-' + signUp.signUpId">{{ signUp.title }}</h2>
             <p class="muted">{{ signUp.trailName }}</p>

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -30,6 +30,10 @@ export class MySignUpsComponent {
   protected readonly cancellationNotice = signal<string | null>(null);
   protected readonly session = inject(SessionService);
   protected readonly signUps = signal<MySignUp[]>([]);
+  protected readonly showCancelled = signal(false);
+  protected readonly hasCancelled = computed(() => this.signUps().some((signUp) => signUp.status === 'CANCELLED'));
+  protected readonly visibleSignUps = computed(() => this.showCancelled()
+    ? this.signUps() : this.signUps().filter((signUp) => signUp.status !== 'CANCELLED'));
   protected readonly loading = signal(true);
   protected readonly loadError = signal<string | null>(null);
 
@@ -42,6 +46,7 @@ export class MySignUpsComponent {
           this.saving.set(false);
           this.cancellationError.set(null);
           this.cancellationNotice.set(null);
+          this.showCancelled.set(false);
         }),
         switchMap((user) => this.refresh.pipe(
           startWith(undefined),
