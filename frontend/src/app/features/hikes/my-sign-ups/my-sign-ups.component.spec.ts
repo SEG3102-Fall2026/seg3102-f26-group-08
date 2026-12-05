@@ -109,6 +109,10 @@ describe('My sign-ups page', () => {
     expect(harness.routeNativeElement!.textContent).toContain('Your sign-up for Pink Lake morning loop was cancelled.');
     refresh.flush([{ ...confirmed, status: 'CANCELLED', cancellationUnavailableReason: 'This sign-up has already been cancelled.' }]);
     await harness.fixture.whenStable();
+    expect(element('article')).toBeNull();
+    expect(harness.routeNativeElement!.textContent).toContain('No active sign-ups');
+    element<HTMLButtonElement>('[data-testid="toggle-history"]').click();
+    await harness.fixture.whenStable();
     expect(element('article').textContent).toContain('Cancelled');
     expect(element('[data-testid="cancel-sign-up"]')).toBeNull();
     expect(element('[data-testid="confirm-cancel"]')).toBeNull();
@@ -250,7 +254,8 @@ describe('My sign-ups page', () => {
     expect(content).toContain('Confirmed');
     expect(content).toContain('Waitlisted');
     expect(content).toContain('Waitlist position: 2');
-    expect(content).toContain('Cancelled hike');
+    expect(content).not.toContain('Cancelled hike');
+    expect(content).toContain('3 registrations');
     expect(content).toContain('Past closed hike');
     expect(content).toContain('Closed');
     const links = Array.from(harness.routeNativeElement!.querySelectorAll<HTMLAnchorElement>('[data-testid="view-hike"]'));
@@ -266,10 +271,73 @@ describe('My sign-ups page', () => {
         cancellationUnavailableReason: 'This sign-up has already been cancelled.' }, confirmed,
     ]);
     await harness.fixture.whenStable();
+    expect(harness.routeNativeElement!.querySelectorAll('article').length).toBe(1);
+    expect(element('article').textContent).toContain('Confirmed');
+    const toggle = element<HTMLButtonElement>('[data-testid="toggle-history"]');
+    expect(toggle.textContent).toContain('Show cancelled history');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    toggle.click();
+    await harness.fixture.whenStable();
     const cards = harness.routeNativeElement!.querySelectorAll('article');
     expect(cards.length).toBe(2);
     expect(cards[0].textContent).toContain('Cancelled');
     expect(cards[1].textContent).toContain('Confirmed');
+    expect(harness.routeNativeElement!.textContent).toContain('2 registrations');
+    expect(toggle.textContent).toContain('Hide cancelled history');
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    toggle.click();
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement!.querySelectorAll('article').length).toBe(1);
+    http.expectNone('/api/hikers/me/sign-ups');
+  });
+
+  it('can reveal repeated cancellations when no active registrations remain', async () => {
+    await login();
+    await harness.navigateByUrl('/my-sign-ups');
+    http.expectOne('/api/hikers/me/sign-ups').flush([
+      cancelled, { ...cancelled, signUpId: 'another-cancelled-registration' },
+    ]);
+    await harness.fixture.whenStable();
+    expect(element('article')).toBeNull();
+    expect(harness.routeNativeElement!.textContent).toContain('No active sign-ups');
+    expect(harness.routeNativeElement!.textContent).not.toContain('No sign-ups yet');
+    element<HTMLButtonElement>('[data-testid="toggle-history"]').click();
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement!.querySelectorAll('article').length).toBe(2);
+    expect(harness.routeNativeElement!.textContent).toContain('2 registrations');
+    expect(element('[data-testid="cancel-sign-up"]')).toBeNull();
+  });
+
+  it('keeps the selected history view when refreshing saved records', async () => {
+    await login();
+    await harness.navigateByUrl('/my-sign-ups');
+    http.expectOne('/api/hikers/me/sign-ups').flush([confirmed, cancelled]);
+    await harness.fixture.whenStable();
+    element<HTMLButtonElement>('[data-testid="toggle-history"]').click();
+    await harness.fixture.whenStable();
+    element<HTMLButtonElement>('[data-testid="refresh"]').click();
+    http.expectOne('/api/hikers/me/sign-ups').flush([confirmed, cancelled]);
+    await harness.fixture.whenStable();
+    expect(harness.routeNativeElement!.querySelectorAll('article').length).toBe(2);
+    expect(element('[data-testid="toggle-history"]').textContent).toContain('Hide cancelled history');
+  });
+
+  it('resets cancelled history to hidden when switching accounts', async () => {
+    await login();
+    await harness.navigateByUrl('/my-sign-ups');
+    http.expectOne('/api/hikers/me/sign-ups').flush([confirmed, cancelled]);
+    await harness.fixture.whenStable();
+    element<HTMLButtonElement>('[data-testid="toggle-history"]').click();
+    await harness.fixture.whenStable();
+    await login('dana@cairn.example');
+    http.expectOne('/api/hikers/me/sign-ups').flush([
+      { ...waitlisted, title: 'Dana active' }, { ...cancelled, title: 'Dana cancelled' },
+    ]);
+    await harness.fixture.whenStable();
+    expect(element('[data-testid="toggle-history"]').textContent).toContain('Show cancelled history');
+    expect(harness.routeNativeElement!.querySelectorAll('article').length).toBe(1);
+    expect(element('article').textContent).toContain('Dana active');
+    expect(harness.routeNativeElement!.textContent).not.toContain('Dana cancelled');
   });
 
   it('provides an empty state with a way to browse hikes', async () => {
@@ -278,6 +346,7 @@ describe('My sign-ups page', () => {
     http.expectOne('/api/hikers/me/sign-ups').flush([]);
     await harness.fixture.whenStable();
     expect(harness.routeNativeElement!.textContent).toContain('No sign-ups yet');
+    expect(element('[data-testid="toggle-history"]')).toBeNull();
     expect(element('article')).toBeNull();
     expect(element<HTMLAnchorElement>('[data-testid="browse-hikes"]').getAttribute('href')).toBe('/');
   });
