@@ -24,12 +24,18 @@ services:
       CARHMS_ADMIN_EMAIL: ${CARHMS_ADMIN_EMAIL:-admin@cairn.example}
       CARHMS_ADMIN_PASSWORD_HASH: ${CARHMS_ADMIN_PASSWORD_HASH:-}
       DEMO_SEED: ${DEMO_SEED:-true}
+      # false stops the every-minute jobs (handy when demonstrating the manual triggers).
+      SCHEDULING_ENABLED: ${SCHEDULING_ENABLED:-true}
+      # A bad WEATHER_URL (e.g. http://weather.invalid) demonstrates the fallback: reminders without a warning.
       WEATHER_URL: ${WEATHER_URL:-https://api.open-meteo.com/v1/forecast}
+      # Empty: the NCC trail copy bundled in the image is imported at startup.
       NCC_URL: ${NCC_URL:-}
+      # Empty SMTP_HOST: emails are written to the backend log. Set Mailtrap sandbox values in .env to deliver them.
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-CAR-HMS <no-reply@cairn.example>}
     depends_on:
       db:
         condition: service_healthy

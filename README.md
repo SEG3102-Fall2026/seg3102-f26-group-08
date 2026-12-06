@@ -72,8 +72,32 @@ Sign in as admin, choose **Reports** from the navigation, select `Demo Trail (sy
 
 ### Manual scheduled jobs
 
-<!-- Person 5: replace this placeholder with actual Close Hike and Send Hike Reminder trigger URLs/UI steps once merged. -->
-The manual trigger endpoints and UI are not in the current repository snapshot. Person 5 will provide the final steps and external service configuration.
+The backend runs both jobs automatically every minute (club time, America/Toronto): hikes are closed once their registration deadline has passed, and reminders are sent 24 hours before a hike starts. You can also run them by hand.
+
+**From the UI.** Sign in as `admin@cairn.example`, choose **Triggers** in the navigation (http://localhost:4200/admin/triggers). Each hike has **Close now** and **Send reminder** buttons; the result message says what happened or why the action was refused.
+
+**From the API** (administrator session required):
+
+```
+POST http://localhost:8081/api/admin/jobs/close-hike/{hikeId}
+POST http://localhost:8081/api/admin/jobs/send-reminder/{hikeId}
+```
+
+Both return `{"hikeId", "action", "performed", "message"}`. A manual reminder can be sent at any time before the hike starts, but only once per hike. A manual close is refused until the registration deadline has passed.
+
+**Watch a hike close by itself.** Sign in as `organizer@cairn.example`, create a hike on any trail starting tomorrow, with the registration deadline set to a few minutes from now. Wait until the deadline passes: within a minute the backend log shows `[scheduler] Closed hike ...` and **Triggers** / **All hikes** show it as Closed. (Or press **Close now** after the deadline.)
+
+**See the emails.** With `SMTP_HOST` empty (the default), every email is written to the backend log: `docker compose logs -f backend`. To receive real emails, create a free Mailtrap sandbox inbox and put its SMTP settings in `.env` (`SMTP_HOST=sandbox.smtp.mailtrap.io`, `SMTP_PORT=2525`, `SMTP_USER`, `SMTP_PASSWORD`, optional `SMTP_FROM`), then restart the backend as below.
+
+**Weather service unavailable.** Edit `.env` and set a bad address, for example `WEATHER_URL=http://weather.invalid/v1/forecast`, then restart only the backend:
+
+```sh
+docker compose up -d --build backend
+```
+
+Send a reminder from **Triggers**. It is still sent, without a weather warning, and the backend log shows `Weather forecast unavailable`. Remove the line (or restore `https://api.open-meteo.com/v1/forecast`) and run the same command to go back.
+
+**NCC trails.** At startup the backend imports the NCC "Paths and Trails" hiking trails from the copy in `src/main/resources/ncc/ncc-trails.geojson` (or from `NCC_URL` first, when set). The log shows `NCC trail import from ...: N hiking trails read, ... created, ... updated`.
 
 ## Project structure
 

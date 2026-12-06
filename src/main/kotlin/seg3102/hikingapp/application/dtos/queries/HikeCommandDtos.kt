@@ -25,7 +25,11 @@ data class CancelHikeDto(
 
 data class CloseHikeDto(val hikeId: UUID)
 
-data class SendHikeReminderDto(val hikeId: UUID)
+/**
+ * [manual] is true when an administrator triggers the reminder by hand (the scheduler leaves it false).
+ * A manual reminder skips the "exactly 24 hours before the start" timing rule; see NotificationFacade.
+ */
+data class SendHikeReminderDto(val hikeId: UUID, val manual: Boolean = false)
 
 data class BrowseHikesDto(
     val trailName: String? = null,

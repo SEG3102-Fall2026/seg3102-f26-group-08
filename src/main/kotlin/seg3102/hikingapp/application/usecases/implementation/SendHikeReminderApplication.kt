@@ -12,7 +12,7 @@ class SendHikeReminderApplication(
     private val emailService: EmailService
 ) : SendHikeReminder {
     override fun sendHikeReminder(hikeInfo: SendHikeReminderDto): Boolean {
-        val info = notifications.prepareHikeReminder(hikeInfo.hikeId) ?: return false
+        val info = notifications.prepareHikeReminder(hikeInfo.hikeId, hikeInfo.manual) ?: return false
         for (recipient in info.recipients) {
             // A failing email provider must not stop the other reminders; the attempt is recorded as FAILED.
             val status = try {

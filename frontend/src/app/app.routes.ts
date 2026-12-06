@@ -47,8 +47,8 @@ export const routes: Routes = [
   { path: 'admin/reports', title: 'Trail usage report', canActivate: [roleGuard('ADMIN')], loadComponent: () => import('./features/trail-usage-report/trail-usage-report.component').then(m => m.TrailUsageReportComponent) },
 
   // Person 5
-  { path: 'admin/triggers', title: 'Scheduled jobs', canActivate: [roleGuard('ADMIN')], loadComponent: placeholder,
-    data: { title: 'Scheduled jobs', owner: 'Person 5' } },
+  { path: 'admin/triggers', title: 'Scheduled jobs', canActivate: [roleGuard('ADMIN')],
+    loadComponent: () => import('./features/admin/scheduled-jobs/scheduled-jobs.component').then((m) => m.ScheduledJobsComponent) },
 
   // Public hike details (keep after the specific /hikes/new and /hikes/organized routes).
   { path: 'hikes/:hikeId', title: 'Hike details',
