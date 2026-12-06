@@ -25,12 +25,16 @@ class NotificationFacade(
     private val reminderFactory: HikeReminderFactory,
     private val events: DomainEventEmitter
 ) {
-    /** Returns what is needed to send the reminder, or null when no reminder may be sent. */
-    fun prepareHikeReminder(hikeId: UUID): ReminderInfo? {
+    /**
+     * Returns what is needed to send the reminder, or null when no reminder may be sent.
+     * [manual] is true when an administrator triggers the reminder by hand: the "exactly 24 hours"
+     * timing rule is replaced by "the hike has not started yet". The other rules stay the same.
+     */
+    fun prepareHikeReminder(hikeId: UUID, manual: Boolean = false): ReminderInfo? {
         val now = ZonedDateTime.now(clock)
         val hike = hikes.findById(hikeId) ?: return null
         val alreadySent = reminders.existsForHike(hikeId)
-        if (!canSendReminder(hike, now, alreadySent)) return null
+        if (!canSendReminder(hike, now, alreadySent, manual)) return null
 
         val trail = trails.findById(hike.trailId) ?: return null
         val start = trail.startingPoint()
@@ -53,9 +57,13 @@ class NotificationFacade(
         return reminder
     }
 
-    /** Not cancelled, not already reminded, and the hike starts exactly 24 hours from now (to the minute). */
-    private fun canSendReminder(hike: Hike, now: ZonedDateTime, alreadySent: Boolean): Boolean {
+    /**
+     * Not cancelled, not already reminded, and the hike starts exactly 24 hours from now (to the minute).
+     * A manual reminder only needs the hike not to have started yet.
+     */
+    private fun canSendReminder(hike: Hike, now: ZonedDateTime, alreadySent: Boolean, manual: Boolean): Boolean {
         if (alreadySent || hike.status == HikeStatus.CANCELLED) return false
+        if (manual) return now.isBefore(hike.startTime)
         val untilStart = Duration.between(now.truncatedTo(ChronoUnit.MINUTES), hike.startTime.truncatedTo(ChronoUnit.MINUTES))
         return untilStart == REMINDER_LEAD_TIME
     }
