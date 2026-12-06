@@ -169,7 +169,9 @@ Sonja Jovic: I used ChatGPT (GPT-6.2) to help with the implementation of my code
 
 ## 8. Demonstration
 
-<!-- Person 1: insert final video link. -->
+The complete CAR-HMS system demonstration video is available at the following link:
+
+[CAR-HMS – Deliverable 3 Demonstration Video](https://drive.google.com/file/d/1EnaPRea6lokwaLnddFqXJfc71YAZ0i2g/view?usp=sharing)
 
 ## 9. References
 
