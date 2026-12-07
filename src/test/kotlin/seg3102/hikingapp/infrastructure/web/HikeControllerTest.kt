@@ -83,12 +83,12 @@ class HikeControllerTest(@Autowired private val mvc: MockMvc) {
     }
 
     @Test
-    fun `a hiker without organizer certification is rejected by the domain`() {
+    fun `a hiker without organizer certification cannot reach create hike`() {
         mvc.post("/api/hikes") {
             session = login(hiker)
             contentType = MediaType.APPLICATION_JSON
             content = createBody()
-        }.andExpect { status { isUnprocessableEntity() } }
+        }.andExpect { status { isForbidden() } }
     }
 
     @Test

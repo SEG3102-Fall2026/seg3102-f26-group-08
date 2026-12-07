@@ -274,7 +274,7 @@ describe('My sign-ups page', () => {
     expect(harness.routeNativeElement!.querySelectorAll('article').length).toBe(1);
     expect(element('article').textContent).toContain('Confirmed');
     const toggle = element<HTMLButtonElement>('[data-testid="toggle-history"]');
-    expect(toggle.textContent).toContain('Show cancelled history');
+    expect(toggle.textContent).toContain('Show cancellation history');
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
     toggle.click();
     await harness.fixture.whenStable();
@@ -283,7 +283,7 @@ describe('My sign-ups page', () => {
     expect(cards[0].textContent).toContain('Cancelled');
     expect(cards[1].textContent).toContain('Confirmed');
     expect(harness.routeNativeElement!.textContent).toContain('2 registrations');
-    expect(toggle.textContent).toContain('Hide cancelled history');
+    expect(toggle.textContent).toContain('Hide cancellation history');
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     toggle.click();
     await harness.fixture.whenStable();
@@ -319,7 +319,7 @@ describe('My sign-ups page', () => {
     http.expectOne('/api/hikers/me/sign-ups').flush([confirmed, cancelled]);
     await harness.fixture.whenStable();
     expect(harness.routeNativeElement!.querySelectorAll('article').length).toBe(2);
-    expect(element('[data-testid="toggle-history"]').textContent).toContain('Hide cancelled history');
+    expect(element('[data-testid="toggle-history"]').textContent).toContain('Hide cancellation history');
   });
 
   it('resets cancelled history to hidden when switching accounts', async () => {
@@ -334,7 +334,7 @@ describe('My sign-ups page', () => {
       { ...waitlisted, title: 'Dana active' }, { ...cancelled, title: 'Dana cancelled' },
     ]);
     await harness.fixture.whenStable();
-    expect(element('[data-testid="toggle-history"]').textContent).toContain('Show cancelled history');
+    expect(element('[data-testid="toggle-history"]').textContent).toContain('Show cancellation history');
     expect(harness.routeNativeElement!.querySelectorAll('article').length).toBe(1);
     expect(element('article').textContent).toContain('Dana active');
     expect(harness.routeNativeElement!.textContent).not.toContain('Dana cancelled');
