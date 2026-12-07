@@ -126,4 +126,12 @@ class ExternalServicesConfig {
         override fun sendHikeReminder(hikeInfo: SendHikeReminderDto) =
             tx.atomic(hikeInfo.hikeId) { delegate.sendHikeReminder(hikeInfo) }
     }
+
+    @Bean
+    fun getHikeJobInfo(
+        hikes: seg3102.hikingapp.domain.HikeManagement.HikeFacade,
+        hikeLookup: HikeLookup,
+        reminders: HikeReminderRepository
+    ): seg3102.hikingapp.application.usecases.GetHikeJobInfo =
+        seg3102.hikingapp.application.usecases.implementation.HikeJobInfoApplication(hikes, hikeLookup, reminders)
 }

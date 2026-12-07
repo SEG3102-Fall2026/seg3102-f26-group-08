@@ -7,14 +7,12 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import seg3102.hikingapp.application.dtos.queries.CloseHikeDto
+import seg3102.hikingapp.application.dtos.queries.HikeJobInfoDto
 import seg3102.hikingapp.application.dtos.queries.SendHikeReminderDto
 import seg3102.hikingapp.application.usecases.CloseHike
+import seg3102.hikingapp.application.usecases.GetHikeJobInfo
 import seg3102.hikingapp.application.usecases.SendHikeReminder
-import seg3102.hikingapp.domain.HikeManagement.Hike
-import seg3102.hikingapp.domain.HikeManagement.HikeRepository
 import seg3102.hikingapp.domain.HikeManagement.HikeStatus
-import seg3102.hikingapp.domain.NotificationsandReminders.HikeLookup
-import seg3102.hikingapp.domain.NotificationsandReminders.HikeReminderRepository
 import java.time.Clock
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -25,32 +23,30 @@ data class JobResult(val hikeId: UUID, val action: String, val performed: Boolea
 
 /**
  * Manual triggers for the two scheduled jobs (everything under /api/admin is ADMIN only in SecurityConfig).
- * Changes only go through the CloseHike and SendHikeReminder commands; the repositories are only read
- * to explain a refusal.
+ * Only application use cases are called: CloseHike and SendHikeReminder change state,
+ * GetHikeJobInfo reads what is needed to explain a refusal.
  */
 @RestController
 @RequestMapping("/api/admin/jobs")
 class AdminJobsController(
     private val closeHike: CloseHike,
     private val sendHikeReminder: SendHikeReminder,
-    private val hikes: HikeRepository,
-    private val hikeLookup: HikeLookup,
-    private val reminders: HikeReminderRepository,
+    private val jobInfo: GetHikeJobInfo,
     private val clock: Clock
 ) {
 
     @PostMapping("/close-hike/{hikeId}")
     fun close(@PathVariable hikeId: UUID): ResponseEntity<JobResult> {
         val action = "CLOSE_HIKE"
-        val hike = hikes.findById(hikeId) ?: return notFound(hikeId, action)
+        val info = jobInfo.hikeJobInfo(hikeId) ?: return notFound(hikeId, action)
         if (closeHike.closeHike(CloseHikeDto(hikeId))) {
-            return ResponseEntity.ok(JobResult(hikeId, action, true, "\"${hike.title}\" is now closed. Registration is over."))
+            return ResponseEntity.ok(JobResult(hikeId, action, true, "\"${info.title}\" is now closed. Registration is over."))
         }
         val reason = when {
-            hike.status == HikeStatus.CLOSED -> "the hike is already closed"
-            hike.status == HikeStatus.CANCELLED -> "the hike was cancelled"
-            ZonedDateTime.now(clock).isBefore(hike.registrationDeadline) ->
-                "the registration deadline (${FORMAT.format(hike.registrationDeadline)}) has not passed yet"
+            info.status == HikeStatus.CLOSED -> "the hike is already closed"
+            info.status == HikeStatus.CANCELLED -> "the hike was cancelled"
+            ZonedDateTime.now(clock).isBefore(info.registrationDeadline) ->
+                "the registration deadline (${FORMAT.format(info.registrationDeadline)}) has not passed yet"
             else -> "the hike cannot be closed in its current state"
         }
         return ResponseEntity.ok(JobResult(hikeId, action, false, "Not closed: $reason."))
@@ -59,20 +55,20 @@ class AdminJobsController(
     @PostMapping("/send-reminder/{hikeId}")
     fun sendReminder(@PathVariable hikeId: UUID): ResponseEntity<JobResult> {
         val action = "SEND_REMINDER"
-        val hike = hikes.findById(hikeId) ?: return notFound(hikeId, action)
+        val info = jobInfo.hikeJobInfo(hikeId) ?: return notFound(hikeId, action)
         if (sendHikeReminder.sendHikeReminder(SendHikeReminderDto(hikeId, manual = true))) {
-            val n = hikeLookup.confirmedHikers(hikeId).size
+            val n = info.confirmedHikerCount
             val who = if (n == 1) "1 confirmed hiker" else "$n confirmed hikers"
             return ResponseEntity.ok(JobResult(hikeId, action, true,
-                "Reminder for \"${hike.title}\" sent to $who. A weather warning is included only when rain or snow is forecast and the weather service answered."))
+                "Reminder for \"${info.title}\" sent to $who. A weather warning is included only when rain or snow is forecast and the weather service answered."))
         }
-        return ResponseEntity.ok(JobResult(hikeId, action, false, "No reminder sent: ${reminderRefusal(hike)}."))
+        return ResponseEntity.ok(JobResult(hikeId, action, false, "No reminder sent: ${reminderRefusal(info)}."))
     }
 
-    private fun reminderRefusal(hike: Hike): String = when {
-        hike.status == HikeStatus.CANCELLED -> "the hike was cancelled"
-        reminders.existsForHike(hike.id) -> "a reminder was already sent for this hike"
-        !ZonedDateTime.now(clock).isBefore(hike.startTime) -> "the hike has already started"
+    private fun reminderRefusal(info: HikeJobInfoDto): String = when {
+        info.status == HikeStatus.CANCELLED -> "the hike was cancelled"
+        info.reminderAlreadySent -> "a reminder was already sent for this hike"
+        !ZonedDateTime.now(clock).isBefore(info.startTime) -> "the hike has already started"
         else -> "the hike's trail could not be found"
     }
 

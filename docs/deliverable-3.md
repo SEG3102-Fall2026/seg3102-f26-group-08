@@ -45,6 +45,7 @@ The following assumptions were made for authentication, registration, and hiker 
 - A7: A registrant under 18 must provide a guardian's name and accept the guardian waiver as part of registration.
 - A8: Authentication uses a server-side HTTP session. The user remains authenticated across requests and browser refreshes while the session remains valid, until they sign out or the session expires.
 - A9: Each account has a role that determines which protected operations it can access.
+- A10: Controllers call application commands for every state change. A few read-only queries (organized hikes, the hike view assembler, trail lookup and the current-user display name) read through domain facades or repositories to assemble web views. We kept these read-side shortcuts for simplicity; no controller modifies state through a repository. Manual job triggers were moved behind the GetHikeJobInfo application query.
 
 ### Persistence and reporting
 

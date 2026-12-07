@@ -42,7 +42,7 @@
     } @else if (visibleSignUps().length === 0) {
       <div class="card" role="status">
         <h2>No active sign-ups</h2>
-        <p class="muted">Choose Show cancelled history to view your previous registrations.</p>
+        <p class="muted">Choose Show cancellation history to view your previous registrations.</p>
       </div>
     } @else {
       <p class="muted" role="status">{{ visibleSignUps().length }} registration{{ visibleSignUps().length === 1 ? '' : 's' }} · Ordered by hike date, earliest first</p>
